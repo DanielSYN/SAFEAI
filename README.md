@@ -37,7 +37,9 @@ Node.js 18 or newer is needed for the local server, and the repo needs `electron
 - One chat per task, with an editable board that keeps the important facts when the transcript gets long.
 - File reads, edits, writes, search, glob, a shell and an owned PowerShell session on Windows.
 - A Docker switch: when Docker is installed and running, commands can run in a throwaway Linux container instead of on the host.
+```
 - An unattended audit mode that walks a target through a fixed set of phases and writes a report.
+```
 - A mission view: sub-agents fan out on a radial graph, each with its own model and status.
 - Full auto mode: run edits, commands and deletes without approval prompts. Approvals are back in the other modes.
 
