@@ -2,7 +2,9 @@
 
 A small desktop agent for defensive security work on your own code and machine.
 
-It is a standalone app. It has no account, no dashboard and no service in the middle: you point it at an API endpoint and it talks to that endpoint directly.
+It is safe to run. There is no account, no dashboard, no telemetry and no auto-update: you point it at an API endpoint you chose and it talks to that endpoint directly. Nothing is sent anywhere else.
+
+It runs on Windows, macOS and Linux. A local Node.js starts the server and Electron draws the window; both come from this repo, and `npm start` works the same way on each platform.
 
 ## What it is for
 
@@ -37,9 +39,7 @@ Node.js 18 or newer is needed for the local server, and the repo needs `electron
 - One chat per task, with an editable board that keeps the important facts when the transcript gets long.
 - File reads, edits, writes, search, glob, a shell and an owned PowerShell session on Windows.
 - A Docker switch: when Docker is installed and running, commands can run in a throwaway Linux container instead of on the host.
-```
 - An unattended audit mode that walks a target through a fixed set of phases and writes a report.
-```
 - A mission view: sub-agents fan out on a radial graph, each with its own model and status.
 - Full auto mode: run edits, commands and deletes without approval prompts. Approvals are back in the other modes.
 

@@ -249,7 +249,9 @@ function trayHint() {
 }
 
 function buildMenu() {
+  const isMac = process.platform === 'darwin';
   const template = [
+    ...(isMac ? [{ role: 'appMenu' }] : []),
     {
       label: 'File',
       submenu: [
@@ -257,6 +259,7 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Show window', accelerator: 'CmdOrCtrl+Shift+O', click: () => showWindow() },
         { label: 'Open log', click: openLog },
+        ...(isMac ? [{ type: 'separator' }, { role: 'close' }] : []),
         { type: 'separator' },
         { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: () => quit() },
       ],
@@ -280,6 +283,7 @@ function buildMenu() {
         { role: 'togglefullscreen' },
       ],
     },
+    ...(isMac ? [{ role: 'windowMenu' }] : []),
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -454,6 +458,9 @@ if (cliMode) {
     app.whenReady().then(() => {
       buildMenu();
       buildTray();
+      if (process.platform === 'darwin' && app.dock) {
+        try { app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png'))); } catch {}
+      }
       try { ensureServer(); } catch (e) { failToStart(e.message); return; }
       startServer();
     });
