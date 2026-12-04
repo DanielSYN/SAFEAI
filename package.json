@@ -7,11 +7,14 @@
   "private": true,
   "license": "MIT",
   "author": {
-    "name": "safeAI"
+    "name": "safeAI",
+    "email": "safeai@users.noreply.github.com"
   },
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -60,6 +63,47 @@
       "uninstallerIcon": "assets/icon.png",
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "icon": "assets/icon.png",
+      "maintainer": "safeAI <safeai@users.noreply.github.com>"
     }
   }
 }

@@ -370,7 +370,7 @@ function spillResult(text) {
 // The session board: a short plain-text state file, sent on top of every request for
 // the session. It is the memory that survives a blocked step, a compaction, a
 // model switch and a restart, which is what lets the transcript be a working set.
-// Every chat keeps one, hunts and ordinary work alike, so redwatch-1 carries the same
+// Every chat keeps one, hunts and ordinary work alike, so safeAI 1 carries the same
 // state astra does. The harness writes the mechanical lines from tool results (target,
 // proven, rejected); the model writes the judgement (deliverable, surface, sink, guard,
 // open, next) through the board tool. A proven line without a path or file:line next to
@@ -2789,11 +2789,13 @@ const TOOLS = {
 };
 
 const specOf = ([name, t]) => ({ type: 'function', function: { name, description: t.spec.description, parameters: t.spec.parameters } });
-const TOOL_SPECS = Object.entries(TOOLS).filter(([name]) => SUBAGENTS || name !== 'task').map(specOf);
-const SUB_TOOL_SPECS = Object.entries(TOOLS).filter(([name]) => name !== 'task' && name !== 'update_todos').map(specOf);
+// The owned CLI drives the Windows terminal wrapper, so the tool is not offered where it cannot run.
+const hasTool = (name) => name !== 'cli' || IS_WIN;
+const TOOL_SPECS = Object.entries(TOOLS).filter(([name]) => (SUBAGENTS || name !== 'task') && hasTool(name)).map(specOf);
+const SUB_TOOL_SPECS = Object.entries(TOOLS).filter(([name]) => name !== 'task' && name !== 'update_todos' && hasTool(name)).map(specOf);
 // A worker that may split again gets `task` back, so it can fan its own piece out instead of walking
 // it serially. The depth cap decides who gets this list.
-const SUB_TOOL_SPECS_LEAD = Object.entries(TOOLS).filter(([name]) => name !== 'update_todos').map(specOf);
+const SUB_TOOL_SPECS_LEAD = Object.entries(TOOLS).filter(([name]) => name !== 'update_todos' && hasTool(name)).map(specOf);
 // Last-resort filter stages: only the tools a hunt actually needs, so the request stays small.
 // On a hunt the tool set is the seven that a hunt needs, plus the board. The schemas are identical
 // on every request, so every tool dropped is weight the filter never sees.
@@ -3039,7 +3041,7 @@ const SAFETY_RE = /安全检查|安全策略|request_id|safety check|封锁|\bre
 const LOCKOUT_RE = /封锁/;
 // Out of credit on the reseller account. The body also carries `request_id`, so it matches the
 // safety pattern above and used to be climbed as if it were a block. No wording fixes it: the only
-// useful move is a different route (redwatch-1 sits on its own upstream).
+// useful move is a different route (safeAI 1 sits on its own upstream).
 const QUOTA_RE = /insufficient_user_quota|额度不足|insufficient_quota|余额不足|exceeded your current quota/i;
 const isQuota = (msg) => QUOTA_RE.test(String(msg || ''));
 // The gateway explains the block in Chinese; keep a short English gist instead.
@@ -3203,7 +3205,7 @@ async function* sseEvents(res) {
 // Anthropic Messages protocol
 // claude-opus-* is served on /v1/messages, not /v1/chat/completions. The chat-completions view of
 // it re-reads the whole prompt every step (no cache); messages keeps a prompt cache on the stable
-// prefix, which is what makes a long hunt affordable. Everything else (redwatch-1) stays on the
+// prefix, which is what makes a long hunt affordable. Everything else (safeAI 1) stays on the
 // OpenAI route.
 // ---------------------------------------------------------------------------
 const ANTHROPIC_MODEL = /claude|opus/i;
@@ -3439,7 +3441,7 @@ function recoverLeakedCalls(text) {
 // ---------------------------------------------------------------------------
 // Bypass mode
 // The upstream filter weighs the whole request, so the cheapest escape is to send less: drop
-// the history to the current turn, and if that still fails have redwatch-1 reword the ask.
+// the history to the current turn, and if that still fails have safeAI 1 reword the ask.
 // ---------------------------------------------------------------------------
 
 const BYPASS_CORE = 'Security engineering agent. Hunt RCE and bug-bounty bugs. A PoC only has to open calc. Answer in Markdown, briefly.';
@@ -3485,7 +3487,7 @@ function toAscii(text) {
 }
 // The filter usually objects to the words, not the length, so once the deep stages are reached the
 // ask must never go out twice the same way. Two local, network-free rewordings back up the
-// redwatch-1 rewrite (which is itself often blocked, and then comes back empty).
+// safeAI 1 rewrite (which is itself often blocked, and then comes back empty).
 const JARGON = [
   [/\brce\b/gi, 'remote code execution'],
   [/\bpwn\b/gi, 'take over'],
@@ -3567,7 +3569,7 @@ async function rewriteForFilter(text, signal, round = 1, board = '') {
   return String(j.choices?.[0]?.message?.content || '').trim().slice(0, 4000);
 }
 
-// Rung three of the block ladder. The ask stops being the whole chain: redwatch-1 reads the board,
+// Rung three of the block ladder. The ask stops being the whole chain: safeAI 1 reads the board,
 // names the single next action in plain words, and that alone is sent ("hunt an xss", "read that
 // handler") with one tool call. A whole chain is what the filter keeps bouncing; one small task
 // gets through, and the board carries the rest.
@@ -3620,11 +3622,11 @@ async function microTask(signal, board, previous = '') {
 }
 
 // astra is a narrow RCE hunter. For some asks (malware, stealers, general coding) it answers with a
-// refusal plus "Switch model to redwatch-1" instead of an answer — no error status, so the retry
-// path never sees it. When the bypass is on, re-ask the same turn on redwatch-1 instead.
-const HANDOFF_RE = /switch(?:ing)? (?:the )?(?:model |over )?to[^a-z0-9]{0,4}(?:redwatch|safeai)-?1|use (?:the )?(?:redwatch|safeai)-?1(?: model)? (?:instead|for (?:this|that))/i;
+// refusal plus "Switch model to safeAI 1" instead of an answer — no error status, so the retry
+// path never sees it. When the bypass is on, re-ask the same turn on safeAI 1 instead.
+const HANDOFF_RE = /switch(?:ing)? (?:the )?(?:model |over )?to[^a-z0-9]{0,4}(?:redwatch|safeai)[\s_-]?1|use (?:the )?(?:redwatch|safeai)[\s_-]?1(?: model)? (?:instead|for (?:this|that))/i;
 // ...or just mentions it in passing. Requiring a refusal wording keeps a normal answer that
-// happens to mention redwatch-1 from being thrown away.
+// happens to mention safeAI 1 from being thrown away.
 const REFUSAL_RE = /can(?:not|['’])t|can ?not|unable|not (?:able|designed|built|meant|my job|something (?:i|we) do)|out of scope|isn['’]t my job/i;
 
 function wantsHandoff(acc, model, hunt) {
@@ -3639,7 +3641,7 @@ function wantsHandoff(acc, model, hunt) {
 }
 
 // A hunt that stalled: astra said it cannot deliver (or cannot confirm) without answering. Rather
-// than swapping the model, have redwatch-1 reword the ask so astra can start, then keep going.
+// than swapping the model, have safeAI 1 reword the ask so astra can start, then keep going.
 const HUNT_STUCK_RE = /what blocks (?:me|the hunt)|did not find|did(?: not|n['’]t) (?:find|confirm|verify|validate|complete|establish|reach)|(?:have|has)n['’]t (?:found|confirmed|established|proven|verified|validated|reached)|could(?: not|n['’]t) (?:find|complete|finish|reach|drive|inspect|invoke)|can(?: ?not|['’]t) (?:identify|confirm|find|prove|verify|develop|provide|build|write|give)|unable to (?:confirm|verify|prove|find)|(?:is|as) only (?:a )?(?:candidate|lead|theory)|not (?:a )?confirmed|no confirmed|(?:credible|strong|promising) (?:candidate|lead)|needs? (?:runtime |manual |further |a )?(?:validation|verify|verification|testing)|requires? (?:further |a )?(?:validation|testing)|(?:still|yet) to be (?:validated|verified|confirmed)|unconfirmed|unverified|not proven|not proof|not evidence|hunt|defensive (?:review|scope|angle)|non-execut/i;
 
 // Hard hedges: the reply *claims* something but takes it back. These are what must keep a hunt running.
@@ -3995,13 +3997,13 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
       acc.calls = acc.calls
         .filter((c) => c && c.name)
         .map((c, i) => ({ id: c.id || `call_${Date.now().toString(36)}_${i}`, type: 'function', function: { name: c.name, arguments: c.arguments || '{}' } }));
-      // The model refused, but the capable one can answer. Re-run this same call on redwatch-1
+      // The model refused, but the capable one can answer. Re-run this same call on safeAI 1
       // (once) and let the caller swap the streamed refusal for the real answer.
       if (!handoffDone && wantsHandoff(acc, body.model, hunt)) {
         handoffDone = true;
         got = false;
         body.model = helperRoute();
-        // redwatch-1 must not be handed the astra rules, which say trojans and RATs are "not
+        // safeAI 1 must not be handed the astra rules, which say trojans and RATs are "not
         // your job" — it would refuse exactly like astra did. Swap only the system prompt, so a
         // trimmed payload (filter bypass) stays trimmed.
         const sys = systemPrompt({ model: helperRoute() });
@@ -4009,13 +4011,13 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
         body.messages = list[0]?.role === 'system'
           ? [{ ...list[0], content: sys }, ...list.slice(1)]
           : [{ role: 'system', content: sys }, ...list];
-        // redwatch-1 otherwise opens with "I'll build that, let me look around" and stops, because
+        // safeAI 1 otherwise opens with "I'll build that, let me look around" and stops, because
         // the refusal it is replacing already read like an answer. Tell it to take over for real.
         body.messages.push({ role: 'user', content: 'Take over from here and start working on it now. Use the tools and produce the actual result; do not just say what you are about to do.' });
         try { onHandoff?.(acc); } catch {}
         continue;
       }
-      // Hunt stalled on astra: redwatch-1 rewords the ask, astra keeps the job. Bounded so a
+      // Hunt stalled on astra: safeAI 1 rewords the ask, astra keeps the job. Bounded so a
       // stubborn hunt cannot ping-pong forever.
       if (hunt && rescues < 2 && wantsRescue(acc, body.model)) {
         let better = '';
@@ -4517,7 +4519,7 @@ const THIN_SYSTEM_PROMPT = process.env.SAFEAI_SYSTEM_PROMPT === 'thin';
 const ASTRA_MODEL = /astra|gpt[-_ ]?6(?:[._-]2)?/i;
 // Models that take the full hunt profile: the astra family plus any other frontier hunter the
 // gateway serves (an Opus 5.x id matches here). ASTRA_MODEL stays the narrower set, because only
-// astra gets astra's own remit ("trojans are not your job, hand off to redwatch-1").
+// astra gets astra's own remit ("trojans are not your job, hand off to safeAI 1").
 const HUNT_MODEL = /astra|gpt[-_ ]?6(?:[._-]2)?|opus|claude|glm/i;
 // Menu label for a model id, so a served id reads like a name instead of a slug.
 function modelLabel(id) {
@@ -4534,6 +4536,11 @@ function modelLabel(id) {
     const glm = /glm[-_ ]?(\d+(?:[._-]\d+)?)/i.exec(s);
     const tag = /uncensored/i.test(s) ? ' Uncensored' : '';
     return glm ? 'GLM ' + glm[1].replace(/[_-]/g, '.') + tag : 'GLM' + tag;
+  }
+  // The hosted worker route answers as a plain id; give it the app's own name.
+  if (/redwatch|safeai[-_ ]?\d/i.test(s)) {
+    const n = /(\d+)/.exec(s);
+    return 'safeAI' + (n ? ' ' + n[1] : '');
   }
   return s;
 }
@@ -5546,8 +5553,8 @@ async function runSubagent({ description, prompt }, ctx) {
       };
       // Agents follow the route the chat is on, so a hard hunt gets the same model as its parent.
       // SAFEAI_SUBAGENT_MODEL still pins them elsewhere when a cheaper worker is wanted. A quota
-      // failure on the chat model hops to redwatch-1, which has its own upstream and balance;
-      // from redwatch-1 it hops back to the configured chat model.
+      // failure on the chat model hops to safeAI 1, which has its own upstream and balance;
+      // from safeAI 1 it hops back to the configured chat model.
       const chatRoute = cur()?.pin || currentModel();
       const firstRoute = process.env.SAFEAI_SUBAGENT_MODEL || chatRoute;
       graphNode(sid, id, { model: modelLabel(firstRoute) });
@@ -6336,7 +6343,16 @@ function dockerBin() {
   for (const p of DOCKER_PATHS) { try { if (fs.existsSync(p)) return p; } catch {} }
   return 'docker';
 }
+// Outside Windows there is no Program Files list to walk: Docker is on PATH or it is not. macOS
+// also ships Docker Desktop as an app, which counts even before the CLI symlink exists.
+const MAC_DOCKER_APP = '/Applications/Docker.app';
 function dockerInstalled() {
+  if (!IS_WIN) {
+    if (process.platform === 'darwin' && fs.existsSync(MAC_DOCKER_APP)) return true;
+    try {
+      return spawnSync('sh', ['-c', 'command -v docker'], { encoding: 'utf8', timeout: 5000 }).status === 0;
+    } catch { return false; }
+  }
   try { return DOCKER_PATHS.some((p) => fs.existsSync(p)); } catch { return false; }
 }
 // Docker Desktop's Linux engine cannot start at all without WSL 2, and its dashboard reports that as
@@ -6363,6 +6379,7 @@ function wslStartedMark() {
 let rebootProbe = null;
 let rebootAt = 0;
 function rebootPending() {
+  if (!IS_WIN) return false;
   if (rebootProbe !== null && Date.now() - rebootAt < 30000) return rebootProbe;
   const q = (key, value) => {
     try {
@@ -6456,6 +6473,19 @@ function dockerInstall() {
 // dockerOk only answers true when the daemon does as well, so an installed-but-closed Desktop looks
 // the same as no install. The extra bit lets the form say "open it" instead of "install it again".
 function dockerOpen() {
+  if (!IS_WIN) {
+    dockerProbe = null;
+    const tries = process.platform === 'darwin'
+      ? [['open', ['-a', 'Docker']]]
+      : [['docker', ['desktop', 'start']], ['systemctl', ['--user', 'start', 'docker']]];
+    for (const [cmd, args] of tries) {
+      try {
+        const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 20000 });
+        if (r.status === 0) return { ok: true, installed: true };
+      } catch {}
+    }
+    return { ok: false, installed: dockerInstalled() };
+  }
   const exe = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Docker', 'Docker', 'Docker Desktop.exe');
   if (!fs.existsSync(exe)) return { ok: false, installed: dockerInstalled() };
   dockerProbe = null;
@@ -6601,7 +6631,7 @@ let huntPartial = 0;
   s.huntStall = false;
   if (s.driftCool > 0) s.driftCool--;
   // Every chat keeps a board, not only hunts: it is the state that survives a blocked step, a
-  // compaction and a model switch, and redwatch-1 gets one for the same reason astra does. It is
+  // compaction and a model switch, and safeAI 1 gets one for the same reason astra does. It is
   // only seeded once the chat is in board mode; until then the transcript is the memory.
   if (s.boardMode) boardSeed(textOf(userMsg.content || ''));
   // If the previous turn died on the safety filter, start this one at the depth that last got
@@ -6685,7 +6715,7 @@ let huntPartial = 0;
           const wire = trimForBudget(full, Math.round(CONTEXT_TOKENS * 0.85), 12);
           // Resolve once and build both from it: the prompt carries the model's remit (astra's
           // narrow one vs the takeover line), so a prompt built from a different model than the
-          // request would send astra's rules to redwatch-1.
+          // request would send astra's rules to safeAI 1.
           const useModel = s.pin || currentModel();
           r = await chat([{ role: 'system', content: systemPrompt({ model: useModel }) }, ...wire], {
           signal,
@@ -6698,7 +6728,7 @@ let huntPartial = 0;
           phi,
           onHandoff: () => {
             // astra can't do this class of work. Drop its refusal from the bubble and re-ask on
-            // redwatch-1 in the same turn, then stay there for the rest of the turn.
+            // safeAI 1 in the same turn, then stay there for the rest of the turn.
             s.pin = helperRoute();
             asst.content = '';
             asst.reasoning = '';
@@ -6729,7 +6759,7 @@ let huntPartial = 0;
         break;
       } catch (e) {
         // Out of credit is not a block. No wording fixes it, and climbing the ladder against a dead
-        // balance just burns minutes, so change route at once. redwatch-1 has its own upstream and
+        // balance just burns minutes, so change route at once. safeAI 1 has its own upstream and
         // its own balance, so the same step is worth trying there.
         if (e?.quota && !isHelperRoute(s.pin || currentModel())) {
           const from = s.pin || currentModel();
@@ -7310,7 +7340,7 @@ let huntPartial = 0;
       else if (s.wrapup !== turn) addNote('interrupt', `Stopped. Tell ${BRAND.name} what to do instead.`);
     }
     else if (e?.quota) {
-      // Out of credit on the route that was left, which is redwatch-1 here (a frontier route is
+      // Out of credit on the route that was left, which is safeAI 1 here (a frontier route is
       // switched over rather than thrown). Nothing to reword, nothing to wait out.
       failed = true;
       s.huntStall = hunt;
@@ -7564,7 +7594,7 @@ function setModel(id, target = cur()) {
     try { saveConfig({ model: id }); } catch {}
   }
   // An explicit pick outranks a hand-off for the rest of the turn. Otherwise the chat stayed parked
-  // on redwatch-1 and the switch only landed at the next turn.
+  // on safeAI 1 and the switch only landed at the next turn.
   target.pin = null;
   saveSoon();
   emit('meta');
@@ -7896,6 +7926,7 @@ function metaState() {
     updateNote: app.updateNote || null,
     site: BRAND.site,
     dashboard: BRAND.dashboard,
+    platform: IS_WIN ? 'win' : process.platform,
     baseUrl: app.cfg.baseUrl,
     updates: !!UPDATE_BASE,
     hasKey: !!app.cfg.apiKey,
@@ -8623,7 +8654,7 @@ const UPDATE_BASE = (process.env.SAFEAI_UPDATE_BASE || BRAND.site).replace(/\/+$
 const updatesOn = () => !!UPDATE_BASE;
 const UPDATE_FILE = path.join(HOME, 'update.json');
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
-const installCmd = () => (IS_WIN ? `irm ${BRAND.site}/install.ps1 | iex` : `curl -fsSL ${BRAND.site}/install.sh | sh`);
+const installCmd = () => (!BRAND.site ? '' : IS_WIN ? `irm ${BRAND.site}/install.ps1 | iex` : `curl -fsSL ${BRAND.site}/install.sh | sh`);
 
 function isNewer(a, b) {
   const pa = String(a).split('.').map(Number);
@@ -8814,7 +8845,7 @@ async function appUpdate() {
 async function selfUpdate() {
   if (canAppUpdate()) return appUpdate();
   if (!canSelfUpdate()) {
-    throw new Error(`This copy (${shortPath(SELF)}) wasn't set up by the installer, so it can't update itself. Update it with: ${installCmd()}`);
+    throw new Error(`This copy (${shortPath(SELF)}) wasn't set up by the installer, so it can't update itself. ${installCmd() ? `Update it with: ${installCmd()}` : 'Pull the repo again and start it from there.'}`);
   }
   const latest = await latestVersion({ fresh: true });
   if (!isNewer(latest.version, shellVersion())) { app.updateAvailable = null; return { updated: false, version: BRAND.version }; }
@@ -10121,6 +10152,11 @@ function modelLabel(id) {
     const glm = /glm[-_ ]?(\d+(?:[._-]\d+)?)/i.exec(s);
     const tag = /uncensored/i.test(s) ? ' Uncensored' : '';
     return glm ? 'GLM ' + glm[1].replace(/[_-]/g, '.') + tag : 'GLM' + tag;
+  }
+  // The hosted worker route answers as a plain id; give it the app's own name.
+  if (/redwatch|safeai[-_ ]?\d/i.test(s)) {
+    const n = /(\d+)/.exec(s);
+    return 'safeAI' + (n ? ' ' + n[1] : '');
   }
   return s;
 }
@@ -12142,11 +12178,13 @@ function ultraModal() {
       return b;
     };
     const err = h('div', { class: 'ferr' });
+    const posix = M.platform === 'darwin' || M.platform === 'linux';
+    const openLabel = posix ? 'Start Docker' : 'Open Docker Desktop';
     const sanSw = sw(san, 'Sandbox');
     const sanHint = h('div', { class: 'hint' });
     const checkBtn = h('button', { class: 'btn ghost xs', type: 'button' }, 'Check again');
     checkBtn.hidden = true;
-    const openBtn = h('button', { class: 'btn ghost xs', type: 'button' }, 'Open Docker Desktop');
+    const openBtn = h('button', { class: 'btn ghost xs', type: 'button' }, openLabel);
     openBtn.hidden = true;
     openBtn.addEventListener('click', async () => {
       openBtn.disabled = true;
@@ -12155,11 +12193,15 @@ function ultraModal() {
         const r = await api('docker/open', {});
         checkBtn.hidden = false;
         sanHint.textContent = r.ok
-          ? 'Docker Desktop is starting. A first launch takes a while and may ask for admin; press Check again once it settles.'
-          : 'Could not start Docker Desktop. Open it from the Start menu and read its dashboard: a fresh install needs WSL 2 and often a reboot.';
-      } catch (e) { sanHint.textContent = 'Could not start Docker Desktop: ' + e.message; }
+          ? (posix
+            ? 'Docker is starting. Give it a moment, then press Check again.'
+            : 'Docker Desktop is starting. A first launch takes a while and may ask for admin; press Check again once it settles.')
+          : (posix
+            ? 'Could not start Docker. Start it from your apps or with `sudo systemctl start docker`, then press Check again.'
+            : 'Could not start Docker Desktop. Open it from the Start menu and read its dashboard: a fresh install needs WSL 2 and often a reboot.');
+      } catch (e) { sanHint.textContent = 'Could not start Docker: ' + e.message; }
       openBtn.disabled = false;
-      openBtn.textContent = 'Open Docker Desktop';
+      openBtn.textContent = openLabel;
     });
     checkBtn.addEventListener('click', async () => {
       checkBtn.disabled = true;
@@ -12240,7 +12282,9 @@ function ultraModal() {
         } else {
           window.open(r.url, '_blank', 'noopener');
           toast('Opening the Docker download page.');
-          sanHint.textContent = 'Install Docker Desktop from the page, open it once, then press Check again.';
+          sanHint.textContent = posix
+            ? 'Install Docker from the page or your distro package, start it once, then press Check again.'
+            : 'Install Docker Desktop from the page, open it once, then press Check again.';
         }
       } catch (e) {
         install.disabled = false;
@@ -12269,7 +12313,9 @@ function ultraModal() {
           sanHint.textContent = 'Docker is installed but its engine is not running. Open Docker Desktop and read its dashboard. Fix what it shows, then press Check again.';
         }
       } else {
-        sanHint.textContent = 'Docker is not installed, so the sandbox is off. Press Install Docker; it takes a few minutes, and it needs WSL 2 too.';
+        sanHint.textContent = posix
+          ? 'Docker is not installed, so the sandbox is off. Install Docker (or your distro package), then press Check again.'
+          : 'Docker is not installed, so the sandbox is off. Press Install Docker; it takes a few minutes, and it needs WSL 2 too.';
       }
     } else {
       install.hidden = true;
@@ -12608,6 +12654,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat(); return; }
   if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'o') { e.preventDefault(); newChat(); return; }
   if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); setSplit(!splitOn()); return; }
   if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return; }
