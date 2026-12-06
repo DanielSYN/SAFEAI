@@ -56,7 +56,7 @@ The window and the shell work the same on Windows, macOS and Linux. Some pieces 
 
 The Docker sandbox works on all three. On Linux the Docker daemon has to be installed and running, and on Linux and macOS the app can start it but cannot install it for you.
 
-This copy is source. Installed builds do not self-update while the release site is unset, so update by replacing this folder with a newer copy.
+This copy is source, and the latest version of it lives at <https://github.com/DanielSYN/SAFEAI>. Installed builds do not self-update, so to update, replace this folder with a newer copy.
 
 ## Build an installer
 
