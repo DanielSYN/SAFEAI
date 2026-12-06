@@ -37,7 +37,7 @@ if (!process.env.SAI_POOL_DONE && Number(process.env.UV_THREADPOOL_SIZE || 4) < 
 const BRAND = {
   name: 'safeAI',
   cmd: 'safeai',
-  version: '1.0.1',
+  version: '1.0.2',
   site: '',
   dashboard: '',
 };
@@ -7753,7 +7753,10 @@ async function setKey(raw) {
   let firstModel = '';
   try {
     const j = await (await apiFetch({ ...app.cfg, apiKey: key }, '/models')).json();
-    firstModel = String((j.data || [])[0]?.id || '');
+    // The app's own route is the cheap one, so it is the better opening default than whatever id
+    // the endpoint happens to list first; anything else uses that first id.
+    const ids = (j.data || []).map((m) => String(m?.id || '')).filter(Boolean);
+    firstModel = ids.find((id) => /safeai|redwatch|astra/i.test(id)) || ids[0] || '';
   } catch (e) {
     if (!(e instanceof ApiError && e.status === 404)) {
       throw new HttpError(400, e.status === 401 ? 'That key was rejected. Copy it again from your dashboard.' : e.message);
