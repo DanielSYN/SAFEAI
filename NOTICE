@@ -1,0 +1,13 @@
+safeAI
+Copyright (c) 2026 safeAI contributors. MIT, see LICENSE.
+
+This product includes work adapted from other projects:
+
+1. pentestkit — `guardrails.py`
+   https://github.com/lordx64/pentestkit
+   MIT, Copyright (c) 2026 lordx64
+   Adapted into `server/scope.mjs` (host, CIDR, port and path matching) and its
+   wiring on `web_fetch` and the read tools.
+
+Nothing else in this repository is copied from another project; the remainder is
+original.

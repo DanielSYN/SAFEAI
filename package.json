@@ -1,7 +1,7 @@
 {
   "name": "safeai",
   "productName": "safeAI",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "safeAI - a defensive security agent for your own code and machine",
   "main": "main.js",
   "private": true,
@@ -47,7 +47,7 @@
           ]
         }
       ],
-      "icon": "assets/icon.png",
+      "icon": "assets/icon.ico",
       "artifactName": "safeAI-Setup-${version}.${ext}",
       "signAndEditExecutable": true
     },
@@ -59,8 +59,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "safeAI",
-      "installerIcon": "assets/icon.png",
-      "uninstallerIcon": "assets/icon.png",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false
     },
