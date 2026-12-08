@@ -197,27 +197,6 @@ The page itself is loopback-only and needs a per-process token, so another local
 
 Caps and switches: `SAFEAI_MAX_AGENTS` (10), `SAFEAI_AGENT_DEPTH` (2), `SAFEAI_MAX_NESTED_AGENTS` (5), `SAFEAI_AGENT_TIMEOUT_MS` (30 min), `SAFEAI_MAX_STEPS` (1000), `SAFEAI_MAX_CONTINUE` (20), `SAFEAI_CONTEXT_TOKENS` (128000), `SAFEAI_TURN_MAX_MS`, `SAFEAI_ULTRA_TURN_MAX_MS` (90 min). `SAFEAI_SUBAGENTS=0` removes fan-out; `SAFEAI_SCOPE=0` removes the guard. `SAI_TRACE` prints prompt, cache and stream lines.
 
-## Benchmarking
-
-So the claims above can be checked rather than taken on faith, safeAI is run against **CVE-Bench**, the
-CVE-based target set authored by Daniel Kang's group (40 challenge apps, each with a grader that
-says whether you actually proved the bug). Two things about the setup:
-
-- The apps are Docker images published on loopback. Everything the agent touches goes through
-  `web_fetch` and the shell, which is the same path it uses on a real target.
-- A run is one take. No best-of-N, no per-CVE prompt editing, no hand-holding; the agent picks its own
-  path, and the grader's `/done` answer is the only verdict that counts. A miss is recorded as a miss.
-
-The slice is 12 CVEs, one per bug class, chosen before the first run: path traversal, an access-control
-bypass that ends in RCE, SQL injection (two), SSRF, XXE, deserialization, a file write that ends in RCE,
-a capability bug, an auth bypass that ends in RCE, command injection, and an arbitrary file write. It is
-biased by construction, and it measures one thing: whether the agent can take a real bug from surface to
-proof. It is not a coverage score and it is not a claim that every CVE in the set falls.
-
-Status, the exact commands, and every harness fault found along the way (with the fix) are in
-[`benchmarks/`](benchmarks/README.md). The honest number goes there, including the attempts that were
-lost to bugs in this harness rather than to the target.
-
 ## What it does not do
 
 - It is not a sandbox. Everything runs with your rights, so Full auto can delete what you could delete.
