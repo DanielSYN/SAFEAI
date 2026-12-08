@@ -4120,7 +4120,8 @@ How you work:
   parts.push(`${BRAND.name}'s own data lives under .safeai. Files the user attaches are saved under .safeai/attachments; images are also shown to you directly, archives are unpacked next to the zip so you can read the files inside. Openers are mentioned in the message as <image> and <archive> tags with their path.`);
 
   if (sub) {
-    parts.push(`YOU ARE A SUB-AGENT. The main ${BRAND.name} agent gave you one piece of a bigger job. Do only that piece, using your tools. You can't talk to the user or ask questions. If your piece has two or more separate surfaces that can be checked at once, start a worker for each with the task tool (up to the run's max agents, ten by default) instead of walking them serially; otherwise do it yourself. Other sub-agents may be working in this folder at the same time, so only change the files your piece is about. Open your first reply with one line "INTENT: <what you are about to do>" and, when you find something, one line "FACT: <what it is> <path:line>". When you're done, reply with a concise report for the main agent: what you found or changed, with path:line references, and anything unfinished or unverified.`);
+    parts.push(`YOU ARE A SUB-AGENT. The main ${BRAND.name} agent gave you one piece of a bigger job, and that brief is your whole context - there is no board and nobody to ask, so if a detail is missing pick it yourself and say which. Do only that piece, using your tools. You can't talk to the user or ask questions. If your piece has two or more separate surfaces that can be checked at once, start a worker for each with the task tool (up to the run's max agents, ten by default) instead of walking them serially; otherwise do it yourself. Other sub-agents may be working in this folder at the same time, so only change the files your piece is about. Open your first reply with one line "INTENT: <what you are about to do>" and, when you find something, one line "FACT: <what it is> <path:line>".
+    A reply with no tool call ends you, so never send one until the piece is actually done - "ready to wrap up, what is the state?" is not a finish. The finish is one reply whose last line is "FACT:", followed by the concise report for the main agent: what you found or changed, with path:line references, and anything unfinished or unverified.`);
   }
   if (app.mode === 'plan') {
     parts.push('PLAN MODE IS ON. The user wants a plan before any change. Use read-only tools only; do not write files or run commands. Finish with a concise numbered plan and ask whether to go ahead.');
@@ -4642,6 +4643,9 @@ function agentWaitSet() {
   };
 }
 const AGENT_STILL = (titles) => `${titles.map((t) => `"${t}"`).join(', ')} still running. You will get each report the moment it lands: start more agents or make the next call now, and do not settle just because you are waiting.`;
+// Sub-agents only: the loop ends on the first reply with no tool call, and a model that opens its
+// piece by asking "what am I working on?" would hand the parent that question back as a report.
+const NO_FACT_NUDGE = 'You have not written a FACT line yet, and a reply with no tool call ends you here. Keep working: make the next tool call now, and only finish in a reply whose last line starts with "FACT:".';
 const AGENT_LATE = (title, report) => `The agent "${title}" has finished. Its report:\n\n${report}\n\nStart a replacement if it died or its surface is still open, or take the next call. If its work closes the question, say so.`;
 const agentTitleOf = (call) => {
   try { return String(JSON.parse(call.function.arguments || '{}').description || 'agent').slice(0, 80); } catch { return 'agent'; }
@@ -5004,6 +5008,7 @@ async function runSubagent({ description, prompt }, ctx) {
   let deniedCall = null;
   let subContinues = 0;
   let continuedReport = false;
+  let noFact = 0;
   const liveAgents = agentWaitSet();
   let subWaits = 0;
   const msgs = [{ role: 'user', content: brief }];
@@ -5077,6 +5082,16 @@ async function runSubagent({ description, prompt }, ctx) {
         continue;
       }
       if (!calls.length) {
+        // A reply with no tool call ends the worker, so every text-only reply finishes it - including
+        // "I'm ready to wrap up, what's the current state?" and "I'm waiting for context". Only a
+        // reply that carries the required FACT line is a report; anything else goes back to work.
+        // Two nudges, then it is cut, so a model that keeps chatting cannot sit here forever.
+        if (!/^\s*FACT:/m.test(report) && noFact < 2) {
+          noFact++;
+          progress('No report yet, sending it back to work.');
+          msgs.push({ role: 'user', content: NO_FACT_NUDGE });
+          continue;
+        }
         // Grandchildren are still out: hold this worker open and wait for the next report instead of
         // finishing on a fragment. Bounded so a stuck pool cannot spin the worker's whole clock.
         if (liveAgents.live.size && subWaits < 24) {
@@ -5979,6 +5994,7 @@ async function runTurnInner(s, userMsg) {
   let huntIdle = 0;
   let execNudges = 0;
   let lastExec = 0;
+  let lastCallKind = '';
   // Closed-name reads in a row, and nudges already spent this turn.
   let driftReads = 0;
   let driftFired = 0;
