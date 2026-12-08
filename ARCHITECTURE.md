@@ -1,6 +1,6 @@
 # Architecture
 
-This guide describes the source at local `main` `b1f82c0` plus the uncommitted 1.0.4 work. It is about how the
+This guide describes the source at `main` `361a92b` plus the 1.0.5 bump. It is about how the
 program is put together, not about installing it; the README covers running and packaging,
 and `package.json` owns the release targets. Where a statement depends on the build rather
 than the source it says so.

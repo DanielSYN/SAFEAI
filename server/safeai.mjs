@@ -38,7 +38,7 @@ if (!process.env.SAI_POOL_DONE && Number(process.env.UV_THREADPOOL_SIZE || 4) < 
 const BRAND = {
   name: 'safeAI',
   cmd: 'safeai',
-  version: '1.0.4',
+  version: '1.0.5',
   site: '',
   dashboard: '',
 };
