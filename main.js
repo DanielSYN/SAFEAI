@@ -142,10 +142,19 @@ function ensureServer() {
   fs.mkdirSync(BIN, { recursive: true });
   const bundled = path.join(__dirname, 'server', 'safeai.mjs');
   if (!fs.existsSync(bundled)) throw new Error('The packaged copy of safeai.mjs is missing.');
-  if (!fs.existsSync(SERVER) || newer(serverVersion(bundled), serverVersion(SERVER))) {
+  const stale = !fs.existsSync(SERVER) || newer(serverVersion(bundled), serverVersion(SERVER));
+  if (stale) {
     const tmp = SERVER + '.new';
     fs.copyFileSync(bundled, tmp);
     fs.renameSync(tmp, SERVER);
+  }
+  // The server imports the scope guard, so that module has to ride beside the seeded server or the
+  // copy in ~/.safeai/bin throws ERR_MODULE_NOT_FOUND on boot.
+  const guardBundled = path.join(__dirname, 'server', 'scope.mjs');
+  const guardLive = path.join(BIN, 'scope.mjs');
+  if (fs.existsSync(guardBundled) && (stale || !fs.existsSync(guardLive))) {
+    fs.copyFileSync(guardBundled, guardLive + '.new');
+    fs.renameSync(guardLive + '.new', guardLive);
   }
 }
 
