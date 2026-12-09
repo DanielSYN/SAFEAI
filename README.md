@@ -1,6 +1,20 @@
-# safeAI
+# safeAI: AI security audit agent for your own apps, code and APIs
+
+**safeAI is an open-source AI security agent that audits your own web apps, APIs and code from an external attacker's point of view — it finds vulnerabilities, proves them with evidence, and exports a prioritized fix report in Markdown, JSON and SARIF.**
 
 A desktop agent for looking at your own code, your own machine or a page you are allowed to look at — and telling you what is wrong with it, with the proof attached.
+
+### Why safeAI
+
+| | safeAI |
+|---|---|
+| **vs. static scanners (SAST)** | Follows untrusted input to the sink and proves reachability, instead of flagging patterns. |
+| **vs. a general AI chat** | Runs a hunt with a proof ledger and parallel sub-agents; only findings with a `file:line`, a source and an observable result reach the report. |
+| **vs. a manual pentest** | Unattended Ultra runs, scoped to the hosts and paths you name, with a clean replay before write-up. |
+| **Output** | Markdown, JSON and SARIF from one parsed row set, CVSS-banded severity, ready for GitHub code scanning or your tracker. |
+| **Privacy** | Local, loopback-only, no account, no telemetry. Bring your own Anthropic-compatible endpoint. |
+
+**Use it for:** secure code review · web app and API security testing · vulnerability discovery and proof · incident response triage · detection engineering (Sigma, YARA, Suricata) · hardening and threat modelling.
 
 It is **defensive** by design. There is no scanner list to maintain, no account, no dashboard and no telemetry. You hand it one API endpoint you chose yourself; it talks to that endpoint and nowhere else unless a tool asks for the web. Everything else runs locally, from a folder you picked, with your own rights.
 
