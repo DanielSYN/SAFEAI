@@ -73,7 +73,9 @@ On first launch paste the endpoint and your key, then press Continue. The key is
 
 Settings has a **folder** field: the app reads and writes relative to it, and approval cards outside it are marked. Pick the project you are working on, not your whole home directory.
 
-There is a Windows installer build (`npm run dist`) and the same `npm run dist:mac` / `npm run dist:linux` targets; see **Build an installer**. This copy is source. The newest version of it is at <https://github.com/DanielSYN/SAFEAI>. There is no self-update in this copy — to move to a newer one, replace this folder.
+This copy is source. Ready-built downloads are on the Releases page: <https://github.com/DanielSYN/SAFEAI/releases> — the Windows installer is `safeAI-Setup-<version>.exe` (unsigned, so SmartScreen warns once), and the zip beside it is the same source. There is no self-update; to move to a newer one, install the newer build over this or replace this folder.
+
+To build it yourself there is a Windows installer target (`npm run dist`) and the same `npm run dist:mac` / `npm run dist:linux`; see **Build an installer**.
 
 ## Approval modes
 
