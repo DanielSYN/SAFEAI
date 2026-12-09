@@ -1,7 +1,7 @@
 {
   "name": "safeai",
   "productName": "safeAI",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "safeAI - a defensive security agent for your own code and machine",
   "main": "main.js",
   "private": true,
