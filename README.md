@@ -238,6 +238,19 @@ npm run dist:linux    # AppImage + deb, on Linux or via Docker
 
 Output goes to `dist/`. Both builds are unsigned, so the first launch warns: on Windows press **More info → Run anyway**, on macOS right-click the app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/safeAI.app`.
 
+## Code signing
+
+The Windows installer is not signed yet, so SmartScreen shows "Windows protected your PC" on a fresh download: press **More info → Run anyway**. A signature would replace "Unknown publisher" with a verified name; it would not remove that warning on its own, because SmartScreen trust builds from download history.
+
+The plan is to sign through the [SignPath Foundation](https://signpath.org), which gives open-source projects a free code-signing certificate. Applications are open and this project is a candidate (MIT, no dual licensing, public repository, existing releases). Until that is approved, releases are unsigned and each one says so.
+
+Code signing policy, as the foundation requires it to be published:
+
+- Signed artifacts are the release installers and archives on the Releases page.
+- Signing runs in CI from the committed source; no artifact is signed by hand.
+- Every release needs the approval of a maintainer before it is signed.
+- If SignPath approves the application, the attribution will read: *Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).*
+
 ## Licence
 
 MIT. The scope guard is adapted from pentestkit's `guardrails.py` (MIT, © 2026 lordx64). See `NOTICE`.
