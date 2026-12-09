@@ -8,7 +8,7 @@
   "license": "MIT",
   "author": {
     "name": "safeAI",
-    "email": "safeai@users.noreply.github.com"
+    "email": "300213488+DanielSYN@users.noreply.github.com"
   },
   "scripts": {
     "start": "electron .",
@@ -103,7 +103,7 @@
       ],
       "category": "Development",
       "icon": "assets/icon.png",
-      "maintainer": "safeAI <safeai@users.noreply.github.com>"
+      "maintainer": "safeAI <300213488+DanielSYN@users.noreply.github.com>"
     }
   }
 }
