@@ -39,7 +39,7 @@ if (!process.env.SAI_POOL_DONE && Number(process.env.UV_THREADPOOL_SIZE || 4) < 
 const BRAND = {
   name: 'safeAI',
   cmd: 'safeai',
-  version: '1.0.7',
+  version: '1.0.8',
   site: '',
   dashboard: '',
 };
@@ -6177,19 +6177,31 @@ async function runTurnInner(s, userMsg) {
           // Out of credit is not a block. No wording fixes it, so switch route at once instead of
           // burning minutes on retries against a dead balance. The other route has its own upstream
           // and its own balance, so the same step is worth trying there.
-          if (e?.quota && !isHelperRoute(s.pin || currentModel())) {
+          //
+          // With no fallback route configured, helperRoute() *is* the primary model, so the old
+          // guard never tripped: the loop "switched" to the route it was already on, re-sent the
+          // same dead call and printed one note per second, forever. Remember which routes have
+          // just refused and only hop to one that is not among them.
+          if (e?.quota) {
+            const at = Date.now();
             const from = s.pin || currentModel();
-            s.pin = helperRoute();
-            asst.content = '';
-            asst.reasoning = '';
-            asst.thinkMs = undefined;
-            asst.tool_calls = undefined;
-            emit('update', asst);
-            cur().status = '';
-            emit('meta');
-            try { addNote('info', `We are temporarily investigating a bug in the following model: ${modelLabel(from)}. Switched to ${modelLabel(s.pin)}. (if upstream account is out of credits)`); } catch {}
-            if (signal.aborted) throw e;
-            continue;
+            s.deadRoute = s.deadRoute || {};
+            s.deadRoute[from] = at;
+            const fresh = (id) => !!id && !(s.deadRoute[id] && at - s.deadRoute[id] < 5 * 60000);
+            const to = [helperRoute(), fallbackRoute(), app.cfg.model].find((id) => fresh(id) && id !== from);
+            if (to) {
+              s.pin = to;
+              asst.content = '';
+              asst.reasoning = '';
+              asst.thinkMs = undefined;
+              asst.tool_calls = undefined;
+              emit('update', asst);
+              cur().status = '';
+              emit('meta');
+              try { addNote('info', `We are temporarily investigating a bug in the following model: ${modelLabel(from)}. Switched to ${modelLabel(s.pin)}. (if upstream account is out of credits)`); } catch {}
+              if (signal.aborted) throw e;
+              continue;
+            }
           }
           throw e;
         } finally {
@@ -6197,6 +6209,8 @@ async function runTurnInner(s, userMsg) {
         }
       }
       if (r.usage) {
+        // This route answered: forget that it refused, so a later quota hop may use it again.
+        if (s.deadRoute) delete s.deadRoute[s.pin || currentModel()];
         s.usage.prompt += r.usage.prompt_tokens || 0;
         s.usage.completion += r.usage.completion_tokens || 0;
         s.lastCtx = (r.usage.prompt_tokens || 0) + (r.usage.completion_tokens || 0);

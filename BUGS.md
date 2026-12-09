@@ -8,7 +8,7 @@ this machine and its evidence trail; nothing is a guess.
 Legend: **FIXED** = change is in the tree and proven �� **OPEN** = still broken ��
 **WORKAROUND** = behaviour known, we step around it.
 
-Status is as of build 1.0.7.
+Status is as of build 1.0.8.
 
 ## Context and memory
 
@@ -134,3 +134,19 @@ S16. **A turn-shaped check needed a model call.** FIXED. `GET /api/prompt`
     flags, built by `systemPrompt()`/`boardMessage()` themselves, so it cannot
     drift from the turn. The carry proof above used it and cost two calls
     instead of a run.
+## Gateway, cost
+
+S17. **An out-of-credit answer re-sent the same model forever.** FIXED in 1.0.8.
+    The hop that reacts to a dry balance asked `helperRoute()` for the next
+    route, and with no `SAFEAI_FALLBACK_MODEL` set that is the *primary* model -
+    the one that had just refused. The guard `!isHelperRoute(...)` could never
+    trip (`isHelperRoute` is false whenever the fallback is empty), so the step
+    loop re-sent the same dead call, one "Switched to Fable 5.2" note per
+    second, and held the chat busy instead of parking. Seen on a CVE-Bench take:
+    169 notes, turn busy with no worker left, no end.
+    Fix: routes that just refused are recorded for five minutes and the hop only
+    moves to a route that is not on that list; a successful answer clears the
+    mark. With nothing else to try it throws at once and the existing quota
+    handler parks the turn with "top up and say continue". Same shape in
+    RedWatch (2.9.133) where the hop target is the fixed `redwatch-1` and the
+    guard already compared routes.
