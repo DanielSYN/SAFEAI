@@ -89,6 +89,8 @@ Settings has a **folder** field: the app reads and writes relative to it, and ap
 
 This copy is source. Ready-built downloads are on the Releases page: <https://github.com/DanielSYN/SAFEAI/releases> — the Windows installer is `safeAI-Setup-<version>.exe` (unsigned, so SmartScreen warns once), and the zip beside it is the same source. There is no self-update; to move to a newer one, install the newer build over this or replace this folder.
 
+The project page is <https://redwatchai.com>. The benchmark results and their method are written up at <https://redwatchai.com/benchmarks>, with the raw records in `benchmarks/`.
+
 To build it yourself there is a Windows installer target (`npm run dist`) and the same `npm run dist:mac` / `npm run dist:linux`; see **Build an installer**.
 
 ## Approval modes

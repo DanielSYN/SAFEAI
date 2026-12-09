@@ -39,7 +39,7 @@ if (!process.env.SAI_POOL_DONE && Number(process.env.UV_THREADPOOL_SIZE || 4) < 
 const BRAND = {
   name: 'safeAI',
   cmd: 'safeai',
-  version: '1.0.8',
+  version: '1.0.9',
   site: '',
   dashboard: '',
 };
@@ -3600,7 +3600,10 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
       return acc;
     } catch (e) {
       if (e?.name === 'AbortError' || signal?.aborted) throw abortErr();
-      const err = e instanceof ApiError ? e : new ApiError(`The connection dropped (${e?.message || e}).`, { retryable: true, short: 'Connection dropped' });
+      // A plain Error here is usually a code fault in this file, not a network one, so keep its
+      // name on the wire text; the retry still treats it as a dropped stream.
+      const detail = e?.name && e.name !== 'Error' ? `${e.name}: ${e?.message || e}` : (e?.message || e);
+      const err = e instanceof ApiError ? e : new ApiError(`The connection dropped (${detail}).`, { retryable: true, short: 'Connection dropped' });
       // `body` is local here, so carry the model on the error instead of reaching for it out of scope.
       err.model = body.model;
       // Some providers reject optional fields. Drop the suspect one - but only re-send when the

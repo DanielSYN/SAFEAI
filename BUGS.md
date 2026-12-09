@@ -8,7 +8,7 @@ this machine and its evidence trail; nothing is a guess.
 Legend: **FIXED** = change is in the tree and proven �� **OPEN** = still broken ��
 **WORKAROUND** = behaviour known, we step around it.
 
-Status is as of build 1.0.8.
+Status is as of build 1.0.9.
 
 ## Context and memory
 
@@ -150,3 +150,15 @@ S17. **An out-of-credit answer re-sent the same model forever.** FIXED in 1.0.8.
     handler parks the turn with "top up and say continue". Same shape in
     RedWatch (2.9.133) where the hop target is the fixed `redwatch-1` and the
     guard already compared routes.
+
+S18. **A code fault in the request path was reported as a dropped connection.**
+    FIXED in 1.0.9 (same shape as RedWatch 2.9.133). The catch that wraps a
+    failed request rebuilt every non-`ApiError` as "The connection dropped",
+    so a `ReferenceError` in this file read as a network fault: the retry ladder
+    spent every attempt on the identical throw, the turn parked, and the relay
+    looked guilty. The error name is kept now (`ReferenceError: x is not
+    defined` instead of just `x is not defined`) and the retry still treats it
+    as a dropped stream. Not reproducible here on demand, so the proof is the shape:
+    RedWatch's identical defect threw `ctx is not defined` on every step and the
+    trace read `Connection dropped` four times; this build carries the name
+    through instead.
