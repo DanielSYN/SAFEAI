@@ -31,6 +31,10 @@ const CLI_TAKES_ARG = new Set(['-p', '--print', 'login']);
 // argv is [exe, ...args] once packaged, and [electron, appDir, ...args] in development. Electron's
 // own switches are dropped so they never turn into a prompt, and --no-open is implied here.
 const SHELL_SWITCHES = /^--(remote-debugging-port|user-data-dir|inspect|enable-logging|no-open)(=|$)/;
+// Options that configure the server but still belong in a window. They are forwarded (not stripped
+// like the switches above), so they must not turn the launch into a CLI run: `safeAI --port 8080`
+// used to print the link and never show a window.
+const SERVER_OPTS = /^(?:--(?:auto|yes|model|resume|port)|-[aymr])$/;
 const ARGS = [];
 for (let i = app.isPackaged ? 1 : 2; i < process.argv.length; i++) {
   const a = process.argv[i];
@@ -40,7 +44,7 @@ for (let i = app.isPackaged ? 1 : 2; i < process.argv.length; i++) {
 const cliMode = isCli(ARGS);
 function isCli(args) {
   const first = args[0] || '';
-  if (/^-/.test(first)) return true;
+  if (/^-/.test(first)) return !SERVER_OPTS.test(first);
   return CLI_WORDS.has(first) && (args.length === 1 || CLI_TAKES_ARG.has(first));
 }
 
@@ -347,6 +351,10 @@ function startServer() {
       SAI_APP_VERSION: app.getVersion(),
       // Electron's own switches must not leak into node's argv parsing.
       ELECTRON_NO_ATTACH_CONSOLE: '1',
+      // Windows' resolver fails under a burst of lookups and reports ENOTFOUND, which reads like the
+      // network died; libuv has four threads for that by default. Set here so the server starts with
+      // the wider pool instead of re-execing itself once at boot to get it.
+      UV_THREADPOOL_SIZE: '16',
     },
   });
 
@@ -432,7 +440,7 @@ if (cliMode) {
     const c = spawn(process.execPath, [SERVER, ...passthrough], {
       cwd: startDir,
       stdio: 'inherit',
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SAI_WINDOW_PROFILE: PROFILE },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SAI_WINDOW_PROFILE: PROFILE, UV_THREADPOOL_SIZE: '16' },
     });
     c.on('exit', (code) => app.exit(code || 0));
     c.on('error', (e) => { process.stderr.write(`  ${e.message}\n`); app.exit(1); });
