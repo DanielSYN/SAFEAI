@@ -142,7 +142,7 @@ S17. **An out-of-credit answer re-sent the same model forever.** FIXED in 1.0.8.
     the one that had just refused. The guard `!isHelperRoute(...)` could never
     trip (`isHelperRoute` is false whenever the fallback is empty), so the step
     loop re-sent the same dead call, one "Switched to Fable 5.2" note per
-    second, and held the chat busy instead of parking. Seen on a CVE-Bench take:
+    second, and held the chat busy instead of parking. Seen on a long run:
     169 notes, turn busy with no worker left, no end.
     Fix: routes that just refused are recorded for five minutes and the hop only
     moves to a route that is not on that list; a successful answer clears the

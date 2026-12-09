@@ -192,5 +192,5 @@ the access token redacted; the tray writes the last 400 lines to a preview file 
 - It does not claim container isolation beyond the mount and default networking above.
 - It does not claim the endpoint, model names or the update site: all are settings, and this
   copy ships with the site empty.
-- It does not claim a benchmark score. Coverage and severity are only as good as the run that
+- It does not claim a score. Coverage and severity are only as good as the run that
   produced them.
