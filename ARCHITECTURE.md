@@ -141,11 +141,12 @@ win.
 
 ## Unattended runs
 
-`POST /api/ultra/start` takes target, goal, scope, `sandbox`, agent count and rounds, and
-seeds the board from the form (`7427+`). An ultra turn rides the hunt frame with a higher time
-budget, a phase prompt in the turn frame plus four phase notes at steps 0/6/14/30, and a board
-that caps how much it carries (`4103-4111`, `5647-5657`). `app.mode` starts at `bypass` (`3948`),
-which is what makes the run unattended.
+`POST /api/ultra/start` takes target, goal, scope, `sandbox`, agent count, `mode`, `clicks`,
+`loader` and `mutations`, and seeds the board from the form (`7427+`). There is no step budget:
+phase notes fall on their own absolute steps (exec 0/5/12/22/30/40, audit 0/8/20/36/50, both
+0/5/14/24/32/40), and a leg re-anchors that clock. An ultra turn rides the hunt frame with a higher
+time budget and a board that caps how much it carries (`4103-4111`, `5647-5657`). `app.mode` starts
+at `bypass` (`3948`), which is what makes the run unattended.
 
 The same session is resumed when a new start names a live target inside six hours; a different
 target waits for the busy slot.

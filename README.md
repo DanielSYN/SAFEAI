@@ -35,7 +35,7 @@ The UI is small and every part of it earns its place:
 | Surface | What it does |
 |---|---|
 | **Ask / Auto / Plan / Full auto** | One switch for the whole app. Plan is read-only; Full auto asks nothing. Full auto is the launch default. |
-| **Ultra** | The unattended form: target, goal, scope, rounds, agents, Docker. It walks four phases under a longer budget, and pushes a clean replay before it writes up. |
+| **Ultra** | The unattended form: target, goal, scope, agents, Docker. It walks the phases on its own and pushes a clean replay before it writes up. |
 | **Mission** | Live graph of the chat's agents. Radial layout, drag and maximise, click a node for its description. Phases, step and agent counts, and per-agent evidence state. |
 | **Board** | The chat's own markdown fact sheet, split by field, surviving compaction and restarts. The transcripts are not what survive a long run — the board is. |
 | **Split view** | Two chats side by side (`Ctrl+Shift+S`) when one grep is not enough. |
@@ -108,10 +108,10 @@ An approval card can mint a standing rule for that chat — **Always allow "<pre
 
 ## Ultra runs
 
-`/ultra` (or the chip) opens a form: target, goal, scope, rounds, agents, and a Docker switch.
+`/ultra` (or the chip) opens a form: target, goal, scope, agents, and a Docker switch.
 
-- The run is unattended: a longer turn budget, and four phases — recon, surface map, prove, close — stretched across it. Full auto, the launch default, is what lets it run without a click.
-- Rounds set the step budget (10–80, default 40) and are raised when the run is still open but out of rounds, up to six legs. Agents are the parallel fan-out (1–24, default 10).
+- The run is unattended: it walks the phases itself - recon, surface map, prove, close - and nobody has to answer anything. Full auto, the launch default, is what lets it run without a click.
+- There is no step budget to set. The phases fall on their own step numbers and the run goes until the chain is proven; the only ceiling is 1000 steps in one turn. If it tries to settle with nothing executed, it is sent back down a leg, up to 12 times a turn, so a closed target is still written up honestly. A leg reopens proving and re-anchors the phase clock; there is no leg cap. Agents are the parallel fan-out (1-24, default 10).
 - Before it writes up, it is told to delete anything it placed by hand and replay from the start, so the report describes a clean chain rather than a lucky one.
 - A new start against a live target inside six hours resumes that run instead of starting a second one.
 - The ultra chip stays in the header for as long as the run exists and shows its phase; the mission view is where you watch it.
@@ -120,7 +120,7 @@ An approval card can mint a standing rule for that chat — **Always allow "<pre
 
 Every chat that spawns agents grows a graph. The root is the chat; each node is an agent or a tool call, placed outward, never on a tidy grid. Click a node for what it was told to do and what it found. Dark, thin links, small dots — the shape of the run, not a dashboard.
 
-Two lines per agent matter and only those: its `INTENT:` when it opens, and its final `FACT:` when it closes. A fact is green only while its cite still resolves; lose the cite and the node visibly drops to a lead. The panel carries the phase, the step count against rounds spent, and tiles for proven, rejected, live facts and agents.
+Two lines per agent matter and only those: its `INTENT:` when it opens, and its final `FACT:` when it closes. A fact is green only while its cite still resolves; lose the cite and the node visibly drops to a lead. The panel carries the phase, the step count, and tiles for proven, rejected, live facts and agents.
 
 The graph is in memory only and dies with the process, and finished nodes are pruned past eighty so a long run stays legible. The transcript and the board are the record; the graph is the orchestration around them.
 
