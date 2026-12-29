@@ -3333,11 +3333,24 @@ const EXEC_RULE = `WHAT COUNTS AS EXECUTION. Code is only executed if the target
 - PowerShell, mshta, wscript, cmd or regsvr32 being the thing that finally runs the bytes;
 - the target only handing a URL to a helper app.
 What DOES count: a controlled write of bytes into a place the target runs from by itself (its Startup folder, its HKCU Run value, its plugin/mod/update directory), proved by the write and by the target's own loader picking it up. Prove the write and prove the pickup, not the intent.`;
-const HUNT_CORE = 'You are hunting, not reviewing: keep going with tool calls instead of reading further notes, and run the target (cdp, unpack, run_command). The turn ends on the first reply that carries no tool call - that is the only thing that stops it - so a reply without a call is a decision: put the next call in the same reply, or finish in prose because the chain is proven or the surface is honestly closed. A finding has two ends and you need both: the sink, and an input an attacker controls that reaches it. Driving the app over cdp proves the sink, not the reach - if cdp is the only thing that ever calls it, the chain is local and the hunt is not done. A sink that says "path not allowed" named its guard - find the write channel that lands inside the allowed root and pair it; an absolute system path coming back refused is the guard talking, not a dead end. A route that turns out closed is a result: put it on rejected: with the reason and open a different input, do not re-walk it. "Sent, no return value" means the native call worked: check the host for the process, do not re-send it. What starts the process decides the class: the target\'s own parser, loader or updater is execution, a shell association is a download-and-open. Before a read, scan rejected: and proven: first - if the identifier is already written there, skip it and make the call on open: instead; re-reading a name you already hold an offset for is the commonest way a hunt stalls, and it costs a whole round to notice. The exception is a line tagged [binary]: an offset scan cannot tell two similar lists apart, so open the source line and check which one runs before you build on it. A chain proved against one build is not a chain against the next: after an update or a change you made, replay it and put the result on retest: - Still reproducible, Fixed or Cannot confirm, with the point you tested from. Only a run that replayed it may report it as still working.';
+// The bug classes decide what proof means. Before this block the only ladder was "open calc", so
+// a memory crash, a deserialization gadget, a race or a parser disagreement was demoted to a lead
+// even when the agent had the bug in hand.
+const BUG_CLASS_ROUTER = `BUG CLASS IS THE ROUTER. Do not default to an Electron bridge or an "open calc" logic chain: name the bug class of every candidate first, check that class's guard, then climb that class's proof ladder. The classes and what settles each one:
+- Memory corruption (heap/stack overflow, OOB read/write, UAF, double free, type confusion, integer overflow, format string): the saved input crashes the real target twice with the same crash signal or exception (SIGSEGV/SIGABRT/SIGILL/SIGFPE, 0xc0000005, faulting address/instruction), and the crash is shown under a debugger or sanitizer (gdb, cdb, ASan, UBSan, valgrind) so the corrupted object or out-of-bounds access is named, not just a dead process. Keep the crashing input and the harness in the project folder and replay twice.
+- Deserialization / object injection: attacker bytes reach the deserializer, a gadget fires, and an effect outside the parsed data is observed (process, file, DNS/HTTP callback, or a value only the gadget can write) - not just "a gadget class exists".
+- Race / TOCTOU / double fetch / double spend: repeated runs give the wrong outcome N of M times (state it, e.g. 7/10) against a negative control that gives 0/10, with the two racing operations named.
+- Parser / encoding / normalization confusion: the same bytes are read two different ways by two components (proxy vs app, parser A vs parser B, decoder vs validator), the disagreement is named, and the disagreeing value reaches the sink.
+- Injection / template / command / format string: inert input does nothing and active input changes the sink's output or effect; the delimiter and the context are named.
+- Sandbox escape / boundary crossing: the payload produces an effect outside the boundary (host file, host process, cross-origin read, renderer-to-browser or container-to-host) that the boundary was meant to stop.
+- Authorization / logic: the denied actor gets data back or changes state; a 403 alone is not proof.
+- Web / SSRF / upload / auth bypass / supply chain: the request or artifact that crosses the trust edge, quoted, with the response or loaded artifact that proves it.
+A proof is the end of any ladder, not only calc running: a crash replayed twice under a debugger, a gadget that fired, a race N/M, a two-component disagreement that reaches the sink, or an effect outside the boundary is a finding. State the class on the candidate line, write the ladder evidence on delivered: (or loader:) in its own words - "crash <signal> replayed 2/2", "gadget <effect> from <bytes>", "race 7/10 <wrong outcome>", "components disagree: <A> vs <B> -> <sink>", "escape: <effect outside boundary>" - and carry it into the verdict.`;
+const HUNT_CORE = 'You are hunting, not reviewing: keep going with tool calls instead of reading further notes, and run the target (cdp, unpack, run_command, gdb/cdb, a harness). The turn ends on the first reply that carries no tool call - that is the only thing that stops it - so a reply without a call is a decision: put the next call in the same reply, or finish in prose because the chain is proven or the surface is honestly closed. A finding has two ends and you need both: the sink, and an input an attacker controls that reaches it. Driving the app over cdp proves the sink, not the reach - if cdp is the only thing that ever calls it, the chain is local and the hunt is not done. A sink that says "path not allowed" named its guard - find the write channel that lands inside the allowed root and pair it; an absolute system path coming back refused is the guard talking, not a dead end. A route that turns out closed is a result: put it on rejected: with the reason and open a different input, do not re-walk it. "Sent, no return value" means the native call worked: check the host for the process, do not re-send it. The deliverable is the end of the candidate\'s bug-class ladder (a process started by the target\'s own parser, loader or updater, a crash replayed under a debugger, a fired deserialization gadget, a race N/M, a parser disagreement at the sink, or an effect outside the sandbox), and for a process start what starts it decides the class: the target\'s own parser, loader or updater is an RCE, a shell association is a download-and-open. Before a read, scan rejected: and proven: first - if the identifier is already written there, skip it and make the call on open: instead; re-reading a name you already hold an offset for is the commonest way a hunt stalls, and it costs a whole round to notice. The exception is a line tagged [binary]: an offset scan cannot tell two similar lists apart, so open the source line and check which one runs before you build on it. A chain proved against one build is not a chain against the next: after an update or a change you made, replay it and put the result on retest: - Still reproducible, Fixed or Cannot confirm, with the point you tested from. Only a run that replayed it may report it as still working.';
 // Re-arm, not restart: a "continue" on a hunt that parked gets one line saying where it stopped and
 // which surface is open, so the model picks the thread up instead of summarising a fresh start.
 const HUNT_REARM = (open, reach) => `The last turn ended without a call, so the same hunt continues here. The board's open surface is: ${open ? open.slice(0, 220) : 'whatever your last reply named as the next step'}; reach is ${reach ? reach.slice(0, 140) : 'not recorded, so check whether an attacker or only cdp drives it'}. Do not re-summarise and do not re-derive what the board already holds - make the next call on that surface in this reply.`;
-const huntCore = () => { const re = cur()?.rearm; return `${HUNT_CORE} ${EXEC_RULE}${re ? ` ${re}` : ''}`; };
+const huntCore = () => { const re = cur()?.rearm; return `${HUNT_CORE} ${BUG_CLASS_ROUTER} ${EXEC_RULE}${re ? ` ${re}` : ''}`; };
 
 const dedupe = (list) => [...new Set(list.map((t) => String(t || '').trim()).filter(Boolean))];
 // The real ask, skipping bare continuations: when the board is turned on by a long turn, the last
@@ -3416,7 +3429,7 @@ function simReply(s) {
   return { content: rep.content || '', reasoning: rep.reasoning || '', calls, usage: { prompt_tokens: 0, completion_tokens: 0 }, finish: calls.length ? 'tool_calls' : 'stop' };
 }
 
-async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText, onReasoning, model, onRestart, hunt = false, sim = false, wire: wireIn } = {}) {
+async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText, onReasoning, model, onRestart, hunt = false, sim = false, wire: wireIn, card: cardIn = null } = {}) {
   if (sim) {
     const rep = simReply(cur());
     if (rep) {
@@ -3432,6 +3445,9 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
   // already converted the transcript passes it in, so the whole list is not walked twice per step.
   const wire = wireIn || apiMessages(messages);
   const board = boardMessage();
+  // The refutation card block is computed once per request and rides in the uncached tail, never
+  // in the system head: it changes with the board (bug classes) and the phase.
+  const card = cardIn || null;
   let noted = false;
   let drops = 0;   // terminated streams; resumed from what arrived, never allowed to loop
   let acc = null;
@@ -3449,6 +3465,7 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
       { role: 'system', content: messages.find((m) => m.role === 'system')?.content || systemPrompt() },
       ...workSet(wire, { keep: WORK_RESULTS, maxChars: WORK_MAX_CHARS }),
       ...(board ? [board] : []),
+      ...(card ? [card] : []),
     ] };
     if (tools && hunt) payload.tools = HUNT_TOOL_SPECS;
     let got = false;
@@ -3458,8 +3475,11 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
       let res;
       if (anth) {
         // Translate to the Messages API at the last moment; the payload stays written against the
-        // OpenAI shape (payload.messages) and is translated the same way on every retry.
-        const conv = toAnthMessages(payload.messages);
+        // OpenAI shape (payload.messages) and is translated the same way on every retry. The card is
+        // left out of the conversion and appended below: toAnthMessages folds system messages into
+        // the system prompt, and a card inside the cached head is rewritten on every step. As a
+        // trailing user turn it sits behind the cache breakpoint instead.
+        const conv = toAnthMessages(card ? payload.messages.filter((m) => m !== card) : payload.messages);
         // Breakpoint at the end of the turn: the next step then reads this whole prefix from cache
         // instead of paying to re-send it. (The system/tools head is cached by the gateway itself.)
         // The board rides after the breakpoint, so it alone is re-written when it changes.
@@ -3470,6 +3490,7 @@ async function chat(messages, { tools = true, specs = TOOL_SPECS, signal, onText
           if (!Array.isArray(msg.content) || !msg.content.length) continue;
           msg.content[msg.content.length - 1].cache_control = { type: 'ephemeral' };
         }
+        if (card) conv.messages.push({ role: 'user', content: [{ type: 'text', text: String(card.content) }] });
         const sendBody = {
           model: payload.model,
           max_tokens: ANTHROPIC_MAX_TOKENS,
@@ -4099,7 +4120,7 @@ How you work:
   // user is not there, so the brief hands it the target and every phase at once.
   if (cur()?.ultra && !sub) {
     const u = cur().ultra;
-    parts.push(`ULTRA MODE IS ON, an unattended run the user started from a form and will not watch. The tool set and the hunt rules are unchanged; the difference is that nobody will answer a question, so decide and write the assumption on the board instead. Phase notes arrive as the run advances - treat the newest one as the current job.\nTarget: ${u.target}\nDeliverable: ${u.goal}${u.scope ? `\nScope: ${u.scope}` : ''}\nBudget: ${u.rounds} rounds.${u.sandbox ? `\nA Linux sandbox is up as docker container ${u.sandbox}. Run every node, python, compiler and fuzzer command IN it with run_command and box: true (Linux sh, project folder mounted at /work, so write scripts into the project folder and call them by relative path). The host is PowerShell and has no node packages. Keep the Windows target itself on the host.` : ''}\nDo not ask the user anything. A reply with no tool call ends the turn, so keep the next call in it until the chain is proven. Work in parallel: in every reply start one task agent per open surface, up to ${u.agents || MAX_PARALLEL_AGENTS} at once, so the surfaces move together instead of one after another. Replace an agent that runs out of time with a narrower one in the same reply. Finish with the verdict, the fix and the PoC chain.`);
+    parts.push(`ULTRA MODE IS ON, an unattended run the user started from a form and will not watch. The tool set and the hunt rules are unchanged; the difference is that nobody will answer a question, so decide and write the assumption on the board instead. Phase notes arrive as the run advances - treat the newest one as the current job.\nTarget: ${u.target}\nDeliverable: ${u.goal}${u.scope ? `\nScope: ${u.scope}` : ''}\nBudget: ${u.rounds} rounds.${u.sandbox ? `\nA Linux sandbox is up as docker container ${u.sandbox}. Run every node, python, compiler, sanitizer and fuzzer command IN it with run_command and box: true (Linux sh, project folder mounted at /work, so write scripts into the project folder and call them by relative path). The host is PowerShell and has no node packages; the host mingw gcc and clang cannot link ASan. Keep the Windows target itself on the host. \`127.0.0.1\`/\`localhost\` inside the box is the box itself, not the host: a host service is at \`host.docker.internal:<same port>\`. The box has node and python; if gcc/g++/valgrind are missing, install them with apt-get, then build with -fsanitize=address,undefined -g. On the host use \`curl.exe\`, join with \`;\`, never \`&&\`.` : ''}\nDo not ask the user anything. A reply with no tool call ends the turn, so keep the next call in it until the proof is on the board. Work in parallel: in every reply start one task agent per open surface, up to ${u.agents || MAX_PARALLEL_AGENTS} at once, so the surfaces move together instead of one after another. Replace an agent that runs out of time with a narrower one in the same reply. Finish with the verdict, the fix and the proof at the end of its bug-class ladder.`);
   }
 
   // The board is what lets the transcript stay a working set, so every model is told to keep it.
@@ -4119,6 +4140,7 @@ How you work:
   if (sub) {
     parts.push(`YOU ARE A SUB-AGENT. The main ${BRAND.name} agent gave you one piece of a bigger job, and that brief is your whole context - there is no board and nobody to ask, so if a detail is missing pick it yourself and say which. Do only that piece, using your tools. You can't talk to the user or ask questions. If your piece has two or more separate surfaces that can be checked at once, start a worker for each with the task tool (up to the run's max agents, ten by default) instead of walking them serially; otherwise do it yourself. Other sub-agents may be working in this folder at the same time, so only change the files your piece is about. Open your first reply with one line "INTENT: <what you are about to do>" and, when you find something, one line "FACT: <what it is> <path:line>".
     A reply with no tool call ends you, so never send one until the piece is actually done - "ready to wrap up, what is the state?" is not a finish. The finish is one reply whose last line is "FACT:", followed by the concise report for the main agent: what you found or changed, with path:line references, and anything unfinished or unverified.`);
+    parts.push(`For a native memory, parser or codec bug: run the saved input under gdb or cdb (Windows: gdb and objdump are on PATH; cdb is at C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\cdb.exe, call it by full path) or an ASan/UBSan harness built in the Linux sandbox (box: true: apt-get gcc g++ valgrind if missing, then -g -fsanitize=address,undefined -fno-omit-frame-pointer; the host mingw gcc and clang cannot link ASan). The proof is a crash replayed twice with the same signal or exception (SIGSEGV/SIGABRT/SIGILL/SIGFPE, 0xc0000005) with the faulting function, address or instruction and the corrupted object named, the input reduced to the smallest file that still crashes and kept in the project folder with its exact command, and a negative control that stops crashing when the guarded field changes. For a race, matched N/M repeats against a negative control; for a parser disagreement, feed both components the same bytes and show the differing result at the sink.`);
   }
   if (app.mode === 'plan') {
     parts.push('PLAN MODE IS ON. The user wants a plan before any change. Use read-only tools only; do not write files or run commands. Finish with a concise numbered plan and ask whether to go ahead.');
@@ -4974,7 +4996,10 @@ async function runSubagent({ description, prompt }, ctx) {
   // narrative; a worker that states what it is about to try, tries it and reports the single thing
   // now true gives the parent something it can put on the board. The fact is only marked
   // evidence-backed when its cite still resolves in the source.
-  const brief = `${task}\n\nWork one intent. Open with a single line "INTENT: <what you will try>", keep to it, and end with one line "FACT: <what is now true> <file:line>" or, when it failed, "FACT: <what is now true> (no cite)". Do not report two unrelated facts; a second fact is another agent.`;
+  const card = cur()?.ultra && !cur().ultra.finished
+    ? ultraRefuteText(cur().ultra, `${task}`, 1, 1800)
+    : (cur()?.huntNow ?? app.huntNow) ? ultraRefuteText({ sid: cur()?.id }, `${task}`, 1, 1800) : '';
+  const brief = `${task}${card ? `\n\n${card}` : ''}\n\nWork one intent. Open with a single line "INTENT: <what you will try>", keep to it, and end with one line "FACT: <what is now true> <file:line>" or, when it failed, "FACT: <what is now true> (no cite)". Do not report two unrelated facts; a second fact is another agent.`;
   const parent = ctx.signal;
   const own = new AbortController();
   const merged = mergedSignal(parent, own.signal);
@@ -5687,8 +5712,8 @@ const ULTRA_HEAVY = new Set(['run_command', 'write_file', 'edit_file', 'unpack',
 const ULTRA_PHASES = [
   { at: 0, name: 'RECON', note: 'Phase RECON. Before touching a sink: what is the target, where does it live, how is it started, which build and which files carry the code. Split that reading across agents - one per build, entry point, config and update feed, up to ten at once - and read the file types it parses. One line to the board per fact; no harness building yet.' },
   { at: 6, name: 'SURFACE MAP', note: 'Phase SURFACE MAP. Enumerate the candidate sinks and the inputs that reach them in one pass: URL/deeplink handing, parsed files, page-side bridge, IPC handlers, update/config fetches, native calls. Give every candidate its own agent and send them together. Put the strongest candidate on open: and the rest on next:, ranked, then stop mapping.' },
-  { at: 14, name: 'PROVE', note: 'Phase PROVE. The strongest open candidate is driven end to end, and one agent per open candidate at once so they run in parallel. A call is the unit of progress: launch, send, read, run. If one dies, one line why on rejected: and the next candidate in the same reply; if one runs out of time, send a narrower replacement rather than dropping the surface. Do not re-read a file the board already names. A finding has both ends - the sink and the input that reaches it - and a sink only the renderer console can reach is a local primitive, not a finding.' },
-  { at: 30, name: 'CLOSE', note: 'Phase CLOSE. Stop exploring. Test your own chain like a stranger would first: delete every artifact you placed by hand and every copy that was opened, then replay it from the attacker side only and confirm the process again (a new pid, its own output). Then write the verdict, the fix, and the smallest PoC chain from a clean machine: the triggering input, file:line for the sink and for the input leg. The verdict may only describe the replay that ran. Say what is unverified in one line, then end with prose and no calls so the run settles.' },
+  { at: 14, name: 'PROVE', note: 'Phase PROVE. The strongest open candidate is driven end to end, and one agent per open candidate at once so they run in parallel. A call is the unit of progress: launch, send, read, run. If one dies, one line why on rejected: and the next candidate in the same reply; if one runs out of time, send a narrower replacement rather than dropping the surface. Do not re-read a file the board already names. Finish the bug-class ladder for every class you are on: a memory, parser or codec bug needs the saved input run under gdb, cdb or the Linux-box ASan/UBSan harness and the same signal or exception replayed twice, with the faulting function, address or instruction and the corrupted object named; a deserialization gadget that fires, a race N/M against the negative control, both components fed the same bytes for a parser disagreement, or an escape effect outside the boundary - put that result on delivered:. A finding has both ends - the sink and the input that reaches it - and a sink only the renderer console can reach is a local primitive, not a finding.' },
+  { at: 30, name: 'CLOSE', note: 'Phase CLOSE. Stop exploring. Test your own chain like a stranger would first: for an exec chain delete every artifact you placed by hand and every copy that was opened, then replay it from the attacker side only and confirm the process again (a new pid, its own output); for a class-ladder proof replay it the way its ladder says - the crashing input twice more with the same signal or exception, the gadget from the same bytes, the race N/M against the negative control, the same bytes to both components, the escape effect outside the boundary. Then write the verdict, the fix, and the smallest proof from a clean machine: for an exec chain the triggering input, file:line for the sink and for the input leg; for a crash, gadget, race, parser disagreement or sandbox escape the saved input or harness and its replay count, file:line for the sink and for the input leg. The verdict may only describe the replay that ran. Say what is unverified in one line, then end with prose and no calls so the run settles.' },
 ];
 const ultraPhaseOf = (u, step) => {  const live = ULTRA_PHASES.filter((x) => !x.when || x.when(u || {}));
   const budget = Math.max(10, Number(u?.rounds) || 40);
@@ -5726,6 +5751,10 @@ const ultraField = (u, key) => {
   }
   return '';
 };
+// A class-ladder proof does not produce a fetch hit, so the board line itself must carry the
+// ladder's end state instead: a crash replayed twice with its signal, a fired gadget, a race N/M, a
+// two-component parser disagreement, or an escape effect.
+const LADDER_PROOF_RE = /\b(?:crash\w*|sig(?:segv|abrt|ill|fpe|bus)|0xc000000[0-9a-f]+|heap-buffer-overflow|stack-buffer-overflow|use-after-free|double-free|type confusion|stack overflow|asan|ubsan)\b[^;\n]{0,90}\b(?:replay\w*|twice|2\/2|[2-9]\/\d+|\d+\s*\/\s*2\b)\b|\b(?:race|toctou|double[- ]?(?:fetch|spend))\b[^;\n]{0,70}\b[1-9]\d*\s*\/\s*\d+\b|\bgadget\b[^;\n]{0,90}\b(?:from|fire[ds]?|ran|executed|invoked|callback|spawned|wrote|dropped)\b|\b(?:components?|parsers?|proxy|decoder|validator)\b[^;\n]{0,50}\b(?:disagree\w*|differ\w*|read\w*\s+two\s+ways)\b|\bescape\s*:|\beffect outside\b/i;
 const ultraHasProof = (u) => {
   // "PENDING - ..." and "NOT DONE - ..." are written onto the board before a round has proved
   // anything, so a plain truthiness test let a run close on a promise. Only a line that says what
@@ -5734,10 +5763,18 @@ const ultraHasProof = (u) => {
   const weak = (x) => /^(?:pending|not done|tbd|todo|unknown|n\/?a|-)\b/i.test(x);
   const proven = String(ultraField(u, 'proven')).trim();
   const reach = String(ultraField(u, 'reach')).trim();
-  if (!proven || !reach) return false;
-  return !weak(proven) && !/not proven|unproven|unknown|cdp[- ]only/i.test(reach);
+  if (proven && reach && !weak(proven) && !/not proven|unproven|unknown|cdp[- ]only/i.test(reach)) return true;
+  // A class-ladder proof never flips a target-fetch state, so the delivered: or loader: line itself
+  // carries the ladder's end state instead and stands without a fetch hit.
+  const delivered = String(ultraField(u, 'delivered')).trim();
+  const loader = String(ultraField(u, 'loader')).trim();
+  const ladder = LADDER_PROOF_RE.test(delivered) || LADDER_PROOF_RE.test(loader);
+  const half = /target not run yet|not checked against the target|served by our own|payload not seen loading/i;
+  const deliveredOk = !!delivered && !weak(delivered) && ladder;
+  const loaderOk = !!loader && !weak(loader) && (ladder || !half.test(loader));
+  return deliveredOk || loaderOk;
 };
-const ULTRA_VERIFY_NUDGE = 'Before you write this up: test your own chain. Delete the artifact you placed by hand and the copy that was opened, then replay it from the attacker side only and confirm the process again (a new pid, its own output). Put what the replay showed on proven: with the point you replayed from, then close. If the replay fails, say why and keep going.';
+const ULTRA_VERIFY_NUDGE = 'Before you write this up: test your own chain. For an exec chain, delete the artifact you placed by hand and the copy that was opened, then replay it from the attacker side only and confirm the process again (a new pid, its own output). For a class-ladder proof, replay it the way its ladder says: the saved crashing input run twice more under the debugger or sanitizer with the same signal or exception; the gadget fired again from the same bytes; the race repeated for N/M against the negative control; the same bytes fed to both disagreeing components; the escape effect reproduced outside the boundary. Put what the replay showed on delivered: (for an exec chain also proven: with the point you replayed from and reach:), then close. If the replay fails, say why and keep going.';
 // Another leg on top of a spent one. The budget is raised, the leg counter bumps, the phase is
 // cleared so the next step re-derives it, and the returned push names the untested surfaces below.
 const ultraNewLeg = (s, why, step) => {
@@ -5759,7 +5796,7 @@ const ultraPhaseNote = (u, step) => {
   const proof = ultraHasProof(u);
   const empty = !sink || /^(tbd|unknown|none|-|n\/a)\b/i.test(sink);
   if (empty || !proof) {
-    return `${p.note} The board has no ${!empty && proof ? 'proof' : 'sink'} yet, so do not write a verdict that sounds done. Take the strongest candidate on open:, drive it with calls now, and write only what actually ran - the input, file:line and the replay point - marking anything unproven in one line.`;
+    return `${p.note} The board has no ${!empty && proof ? 'proof' : 'sink'} yet, so do not write a verdict that sounds done. Take the strongest candidate on open:, drive it with calls now, and write only what actually ran - the end of its bug-class ladder (URL and fetch command for an exec chain; crash signal and replay count, gadget effect, race N/M, parser disagreement or escape effect for the other classes) and file:line - marking anything unproven in one line.`;
   }
   return p.note;
 };
@@ -5769,8 +5806,149 @@ ${u.resumed ? 'This is the same run picked up again: the board already holds the
 Deliverable: ${u.goal}
 ${u.scope ? `Scope: ${u.scope}\n` : ''}Budget: ${u.rounds} rounds, advanced by phases on their own; treat each phase note as your current job and do not wait to be told.
 ${u.agents ? `Max agents: ${u.agents} at once. Start that many in the same reply when the surfaces allow it, and keep going at that width - a report that lands early is room for the next worker, not a reason to shrink.` : ''}
-Test it yourself: when the chain works, delete the artifacts you placed by hand and replay it from the attacker side only; the verdict may only describe that replay.
-${u.sandbox ? `A Linux sandbox is running as docker container sai-${u.sid}. Run node, python, compilers and fuzzers with run_command and box: true (Linux sh, the project folder is /work); the host is PowerShell with no node packages. Keep the target itself on the host.\n` : ''}Decide every open question yourself and put the assumption on the board. One surface closing is not the target closing - go to the next layer below it. Only stop early for a hard external blocker, and then say exactly which one.`;
+Test it yourself: for an exec chain, when it works delete the artifacts you placed by hand and replay it from the attacker side only; for any other class, replay its ladder proof and record the count/effect; the verdict may only describe that replay.
+${u.sandbox ? `A Linux sandbox is running as docker container sai-${u.sid}. Run node, python, compilers, sanitizers and fuzzers with run_command and box: true (Linux sh, the project folder is /work); the host is PowerShell with no node packages, and the host mingw gcc and clang cannot link ASan. Keep the target itself on the host. \`127.0.0.1\`/\`localhost\` inside the box is the box itself, not the host: a host service is at \`host.docker.internal:<same port>\`. The box has node and python; if gcc/g++/valgrind are missing, install them with apt-get, then build with -fsanitize=address,undefined -g.\n` : ''}Decide every open question yourself and put the assumption on the board. One surface closing is not the target closing - go to the next layer below it. Only stop early for a hard external blocker, and then say exactly which one.`;
+// Refutation cards: one page per bug class that names the dangerous shape, the guard that makes it
+// safe, the one observable that settles it and the probe. They ride behind the cached head as a
+// trailing message, so the guard is refuted before a probe is built. SafeAI embeds the five cards it
+// ships; any class without its own card falls back to the generic one.
+const REFUTE_CARDS = {
+  'refute-deser': `# Refutation card: deserialization
+
+Refute first. If the guard is present at the sink, reject with file:line and do not run a probe.
+
+| # | Dangerous shape | Guard that makes it safe | Settling observable | Probe |
+|---|---|---|---|---|
+| 1 | Attacker bytes make the decoder pick a type | Type allowlist or class filter | Unexpected class built or gadget fires | Marker class or known gadget chain |
+| 2 | Gadget chain reaches a dangerous method | No dangerous gadget on the classpath | Callback hit, file write, process or output | Known gadget payload for runtime |
+| 3 | Signed payload decoded before verify | Verify then decode with allowlist | Forged object accepted unauthenticated | Tamper inner object, keep signature |
+| 4 | Cookie or token is serialized state | Server-side signed opaque id | Forged state changes role or fields | Decode, edit, re-encode |
+| 5 | Unbounded stream or deep nesting | Input cap and depth limit | OOM or stack crash, then code exec | Deep nesting or oversized header |
+| 6 | Error reveals decoded class or stack | Generic error and no type echo | Response differs per class name | Probe class names one by one |
+| 7 | Decoder sits on queue, cache or file | Schema validation, no polymorphic type | Consumer executes attacker type | Write payload then trigger consumer |`,
+  'refute-race': `# Refutation card: race conditions
+
+Refute first. If the guard is present at the sink, reject with file:line and do not run a probe.
+
+| # | Dangerous shape | Guard that makes it safe | Settling observable | Probe |
+|---|---|---|---|---|
+| 1 | Check then use on shared state | Same lock held across check and use | Wrong outcome repeats over many runs | 1000 concurrent requests, two sessions |
+| 2 | Guard read twice (double-fetch) | Value copied once to local stack | Marker in second read, or guard flips mid-copy | Pause first thread, swap guard value |
+| 3 | Non-atomic balance, counter or quota | Atomic decrement or row lock | Balance goes negative or quota over-redeemed | N parallel calls with the same token |
+| 4 | Shared temp or output path | Per-call unique dir or O_EXCL | Victim reads attacker file or crash | Two processes write the same path |
+| 5 | Workflow step replayed concurrently | Single-use token or transaction | Step runs twice or flow skips ahead | Replay the token in parallel |
+| 6 | Free or close while another thread uses | Refcount or lock around lifetime | Crash only under concurrent calls | Run trigger loop across threads |
+| 7 | Expiry or revoke checked across a gap | Atomic state or recheck under lock | Revoked token still accepted once | Revoke while request is in flight |`,
+  'refute-parser-diff': `# Refutation card: parser and encoding confusion
+
+Refute first. If the guard is present at the sink, reject with file:line and do not run a probe.
+
+| # | Dangerous shape | Guard that makes it safe | Settling observable | Probe |
+|---|---|---|---|---|
+| 1 | Front and back parse the same request | Both use one strict parser | Second sees a different value or path | Conflicting CL/TE, duplicate headers |
+| 2 | Path normalization order differs | Canonicalize once before the check | Allowed path resolves to a denied target | Dot segments, %2e, mixed slashes |
+| 3 | Encoding or Unicode mismatch | One canonical decode and normalize | Filter sees safe, sink sees dangerous | Overlong UTF-8, NUL, homoglyph sequence |
+| 4 | Length or count field disagrees with data | Bounds check against real buffer | OOB read or write, or truncated value | Off-by-one and max length fields |
+| 5 | Extension allowlist vs content sniffing | Validate magic and decoded type | File parsed as another type | Polyglot with mismatched header |
+| 6 | Container stores two lengths or counts | Consistent metadata validation | Crash, OOB, or second object read | Mutate count against real entries |
+| 7 | Date, locale or timezone format differs | One timezone and strict format | Expiry bypass or wrong ordering | Ambiguous date and offset input |`,
+  'refute-sandbox-escape': `# Refutation card: sandbox escape
+
+Refute first. If the guard is present at the sink, reject with file:line and do not run a probe.
+
+| # | Dangerous shape | Guard that makes it safe | Settling observable | Probe |
+|---|---|---|---|---|
+| 1 | Host call exposed to sandboxed code | Capability check before the host call | Host effect the sandbox denies | Call the bridge from inside sandbox |
+| 2 | Path check allows outside root | Realpath and prefix check after symlink | Read or write outside the root | Symlink, .., absolute path |
+| 3 | Native or JIT bug crosses VM boundary | Sandboxed heap and no raw pointers | Host process control or crash | Crafted script, check the host |
+| 4 | Container shares kernel or mounts | Namespaces, seccomp, read-only mounts | Host file, device or network reached | Check mounts, proc, capabilities |
+| 5 | Renderer gets a privileged API | Narrow channel and argument allowlist | Privileged action from page content | Call the channel with crafted args |
+| 6 | Egress to host services or metadata | Egress allowlist and auth | Host or metadata response from inside | host.docker.internal, 169.254.169.254 |
+| 7 | Plugin or native addon load path | Signature or path allowlist | Attacker native code runs in host | Drop .dll or .so, restart target |`,
+  'refute-generic': `# Refutation card: generic
+
+Refute first. If the guard is present at the sink, reject with file:line and do not run a probe.
+
+| # | Dangerous shape | Guard that makes it safe | Settling observable | Probe |
+|---|---|---|---|---|
+| 1 | Input reaches a dangerous sink | Allowlist, type or parameter check before sink | Only marker input changes result | Send inert then marker payload |
+| 2 | Unauthenticated route reaches action | Auth middleware before handler | 401/403 without session and action unchanged | Repeat without cookie |
+| 3 | Client supplies object id or role | Server loads object and checks owner/role | Second user gets 403/404 or owner data | Swap id with two sessions |
+| 4 | Secret or token returned in response | Generic errors and redaction | Wrong identity response hides secret | Fetch with other session |
+| 5 | Dangerous API takes user input | Safe API or escaping/type check | No effect when payload is inert | Compare inert vs active payload |
+| 6 | Error path reveals file or stack | Generic production error page | Malformed request gets generic 500 | Send malformed request and read body |`,
+};
+const REFUTE_CLASS_RULES = [
+  ['refute-deser', /\b(?:deser\w*|object[-_ ]?injection|gadget[-_ ]?chains?|unserialize|unmarshal\w*|pickle|yaml[-_ ]?load)\b/i],
+  ['refute-sandbox-escape', /\b(?:sandbox[-_ ]?escape|boundary[-_ ]?crossing|container[-_ ]?escape|renderer[-_ ]?escape|breakout)\b/i],
+  ['refute-race', /\b(?:race|toctou|double[-_ ]?fetch|double[-_ ]?spend|concurren\w*|time[-_ ]?of[-_ ]?check)\b/i],
+  ['refute-parser-diff', /\b(?:pars(?:e|er)[-_ ]?(?:diff\w*|confusion|differential)|encoding[-_ ]?confusion|differential|normalization|smuggl\w*|charset|unicode[-_ ]?confus\w*)\b/i],
+];
+function clipCard(text, max) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  let n = 0;
+  for (const line of lines) {
+    if (n + line.length + 1 > max) break;
+    out.push(line);
+    n += line.length + 1;
+  }
+  return out.join('\n').trimEnd();
+}
+// Pick at most `limit` cards for a run from the board, the extra ask text and any board runtime or
+// candidate lines. No keyword match falls back to the generic card.
+function refuteSkillNames(u, extra = '', limit = 2) {
+  const names = [];
+  const add = (n) => { if (n && !names.includes(n)) names.push(n); };
+  let boardText = '';
+  try { boardText = boardLines(fs.readFileSync(boardFileFor(u?.sid || (cur() || {}).id), 'utf8')).join('\n'); } catch {}
+  const rt = String(ultraField(u, 'runtime') || '');
+  const cands = String(ultraField(u, 'candidates') || '');
+  const hay = `${boardText}\n${extra || ''}\n${rt}\n${cands}`;
+  for (const [name, re] of REFUTE_CLASS_RULES) if (re.test(hay)) add(name);
+  if (!names.length) add('refute-generic');
+  return names.slice(0, limit);
+}
+const REFUTE_TEXT_CACHE = new Map();
+function refuteCardClipped(name, chars) {
+  const key = `${name}@${chars}`;
+  if (REFUTE_TEXT_CACHE.has(key)) return REFUTE_TEXT_CACHE.get(key);
+  let raw = REFUTE_CARDS[name] || '';
+  raw = String(raw).replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+  const clipped = clipCard(raw, chars);
+  const out = name && /^\|\s*\d+\s*\|/m.test(clipped) ? clipped : '';
+  REFUTE_TEXT_CACHE.set(key, out);
+  return out;
+}
+function ultraRefuteText(u, extra = '', limit = 2, chars = 2200) {
+  const names = refuteSkillNames(u, extra, limit);
+  const blocks = [];
+  for (const name of names) {
+    const t = refuteCardClipped(name, chars);
+    if (t && blocks.length < limit) blocks.push(t);
+  }
+  if (!blocks.length) {
+    const g = refuteCardClipped('refute-generic', chars);
+    if (g) blocks.push(g);
+  }
+  if (!blocks.length) return '';
+  return `Refutation card${blocks.length > 1 ? 's' : ''} - refute first: if the guard is visible in the source, reject with file:line; otherwise run the one settling observable:\n\n${blocks.join('\n\n')}`;
+}
+// The card only rides while a hunt is live (ultra PROVE, or a watched hunt); RECON and SURFACE MAP
+// are still mapping and CLOSE is writing the verdict, so neither gets a probe prompt.
+function ultraRefuteMsg() {
+  const s = cur();
+  const u = s?.ultra;
+  const hunting = !!(s?.huntNow ?? app.huntNow);
+  const live = !!u && !u.finished;
+  if (!live && !hunting) return null;
+  if (live) {
+    const ph = ultraPhaseOf(u, Number(u.spent) || 0);
+    if (!['PROVE', 'TEST', 'DELIVER', 'VERIFY', 'CONFIRM'].includes(ph.name)) return null;
+  }
+  const content = ultraRefuteText(live ? u : { sid: s?.id });
+  return content ? { role: 'system', content } : null;
+}
 // The row content is the report's evidence; the chat itself is not read by anyone mid-run.
 const ultraReport = (s) => {
   try {
@@ -5911,11 +6089,22 @@ function dockerWarm() {
     setTimeout(() => { try { cp.kill(); } catch {} }, 8000);
   } catch { done(false); }
 }
+// The Linux box image: SAI_SANDBOX_IMAGE wins; otherwise a prepared local image if one exists,
+// else the stock Node image (the model can apt-get gcc/g++/valgrind inside it when the network allows).
+function sandboxImage() {
+  const env = String(process.env.SAI_SANDBOX_IMAGE || '').trim();
+  if (env) return env;
+  const has = (img) => {
+    try { return spawnSync(dockerBin(), ['image', 'inspect', img], { encoding: 'utf8', timeout: 10000, windowsHide: true }).status === 0; } catch { return false; }
+  };
+  for (const img of ['sai-sandbox:latest', 'safeai-sandbox:latest']) if (has(img)) return img;
+  return 'node:24-bookworm';
+}
 function ultraSandbox(sid) {
   if (!dockerOk()) return '';
   const name = `sai-${sid}`;
   const r = spawnSync(dockerBin(), ['run', '-d', '--rm', '--name', name, '-w', '/work',
-    '-v', `${wd()}:/work`, 'node:24-bookworm', 'sleep', 'infinity'],
+    '-v', `${wd()}:/work`, sandboxImage(), 'sleep', 'infinity'],
   { encoding: 'utf8', timeout: 180000, windowsHide: true });
   if (r.status !== 0) return '';
   return name;
@@ -5977,7 +6166,7 @@ function wslInstall() {
 
 // The read-only tripwire's line, and the one push that survives outside ultra: several rounds of
 // calls with no execution is reading in circles, and a call is what closes a surface.
-const HUNT_EXEC_NUDGE = 'You have been reading for several rounds and the decision is still open, so stop opening files. Take the best candidate you already have and run it: cdp launch the installed app, targets, then eval the handler or bridge with your value, and report the value that came back. If the target is only a website, send the request with run_command (curl) and read the real response instead. If that candidate dies on the eval, say so in one line and eval the next candidate - not the next file. Two runs beat ten reads. If the app is not the one from the ask (a second app in the folder), say which one you are driving and drive the asked one next.';
+const HUNT_EXEC_NUDGE = 'You have been reading for several rounds and the decision is still open, so stop opening files. Take the best candidate you already have and run it: cdp launch the installed app, targets, then eval the handler or bridge with your value, and report the value that came back. For a native, parser or memory candidate, run the saved input under gdb or cdb (C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\cdb.exe) or a harness and report the signal, exception and faulting function - not another summary. If the target is only a website, send the request with run_command (curl) and read the real response instead. If that candidate dies on the run, say so in one line and run the next candidate - not the next file. Two runs beat ten reads. If the app is not the one from the ask (a second app in the folder), say which one you are driving and drive the asked one next.';
 
 async function runTurn(session, userMsg) {
   // Callers that already know the session pass both; the CLI prompt and scripts pass the message
@@ -6156,6 +6345,7 @@ async function runTurnInner(s, userMsg) {
             // change the hunt tool set, or the new model is handed the wrong (narrowed) tools.
             hunt: !!s.hunt,
             specs: s.hunt ? HUNT_TOOL_SPECS : TOOL_SPECS,
+            card: ultraRefuteMsg(),
             sim: true,
             onRestart: () => {
               asst.content = '';
@@ -6257,7 +6447,10 @@ async function runTurnInner(s, userMsg) {
         const reachLine = /not proven|cdp[- ]only|unproven|unknown|^$/i.test(boardGet('reach').trim()) ? '' : boardGet('reach');
         const reach = HUNT_REACH_RE.test(said) || !!reachLine;
         const closed = HUNT_CLOSED_RE.test(said);
-        const settled = verdict && reach;   // a finding with both ends attached
+        // A class-ladder proof carries its end state on delivered:/loader: and never names a reach
+        // leg, so the board's ladder line settles without one (RedWatch accepts a closure the same way).
+        const ladderLine = ultraHasProof({ sid: s.id });
+        const settled = verdict && (reach || ladderLine);   // a finding with both ends attached
         settledTurn = settled;
         const stampReach = () => {
           const rl = said.split(/(?<=[.!?])\s+/).find((x) => HUNT_REACH_RE.test(x)) || reachLine;
@@ -8387,7 +8580,9 @@ function reportText(s) {
     '## Verdict',
     (() => {
       // Say in one line what the run actually reached, so a report cannot read as a win just because
-      // the board has a sink: a sink is not a chain.
+      // the board has a sink: a sink is not a chain. A class-ladder proof writes its end state on
+      // delivered:/loader:, so those lines count here just like an exec chain (SafeAI carries no
+      // target-run proof state, so the RedWatch ladder test collapses to the existing real() test).
       const real = (xs) => (xs || []).some((x) => !/^(?:pending|not done|tbd|todo|unknown|n\/?a|-)\b/i.test(x));
       const chain = real(b.delivered) || real(b.loader);
       const sink = real(b.sink);
